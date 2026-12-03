@@ -92,7 +92,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .pos{overflow:hidden}
 .quick,.tp{--qgap:8px}
 .nav{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-sizing:border-box}
-.nav .iconbtn{border:0;background:transparent;width:30px;min-height:44px;flex:none}
+.nav .iconbtn{border:0;background:transparent;width:28px;min-height:44px;flex:none}
+.nav #barStart{border-right:1px solid var(--line);border-radius:0;margin-right:2px;width:30px}
+.nav #barStart svg{width:16px;height:16px}
 .nav .pos{flex:1 1 auto;min-width:0;line-height:1.1}
 .nav .pos #barTot{color:var(--muted);font-weight:400;font-size:10px}
 .nav .pos #barNo{font-weight:700}
@@ -225,6 +227,7 @@ details.mixer[open] summary::after{content:"–"}
         <svg id="playIco" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>
       </button>
       <div class="nav">
+        <button class="iconbtn" id="barStart" aria-label="Till början"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2.4v14H6zM20 5v14L9.5 12z"/></svg></button>
       <button class="iconbtn" id="barBack" aria-label="En takt bakåt">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
@@ -355,7 +358,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v69</p>
+  <p class="hint">Norsesundskören · stämövning · lite v70</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1384,6 +1387,7 @@ $('#sndTest').onclick = () => {
     setTimeout(() => { info.textContent = ac.state === 'running' ? 'Ljudmotorn är igång. Hörde du en ton? Ja: allt fungerar, inget mer att göra. Nej: kolla att ringsignalsknappen inte står på tyst och att mediavolymen är uppe, växla Spela via mediaspelare och tryck Testa ljud igen.' : 'Ljudmotorn startade inte. Tryck Testa ljud igen.'; }, 400);
   }catch(err){ info.textContent = 'Fel: ' + (err.message || err); }
 };
+$('#barStart').onclick = () => { const was = S.playing; if (was) pause(); S.position = range()[0]; showPosition(true); if (was) play(S.position); };
 $('#toStart').onclick = () => { const was = S.playing; if (was) pause(); S.position = range()[0]; showPosition(true); if (was) play(S.position); };
 $('#barBack').onclick = () => seekBar(-1);
 $('#barFwd').onclick = () => seekBar(1);
