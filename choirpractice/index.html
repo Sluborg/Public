@@ -188,6 +188,7 @@ details.mixer[open] summary::after{content:"–"}
 @media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;animation:none!important}}
 .seg.inst{display:none!important}
 #driveBtn{display:none!important}
+[data-pick="file"],#libHint,#lyrXfer{display:none!important}
 </style>
 
 <div class="app">
@@ -304,7 +305,7 @@ details.mixer[open] summary::after{content:"–"}
   <p class="hint" id="lyrWho"></p>
   <textarea id="songText" rows="10" placeholder="Klistra in eller skriv sångtexten här."></textarea>
   <p class="hint">Det du skriver här sparas på den här telefonen. Fel stavelse under stämlinjen? Tryck på den för att rätta.</p>
-  <details style="margin-top:10px"><summary class="hint" style="cursor:pointer">Flytta mina texter till en annan telefon eller app</summary>
+  <details id="lyrXfer" hidden style="margin-top:10px"><summary class="hint" style="cursor:pointer">Flytta mina texter till en annan telefon eller app</summary>
     <div class="row" style="margin-top:8px"><button class="btn" type="button" id="xOut">Gör kod av mina texter</button><button class="btn" type="button" id="xIn">Importera koden i rutan</button></div>
     <textarea id="xfer" rows="4" placeholder="Koden visas här. Klistra in en kod här för att importera." style="width:100%;margin-top:8px;font-family:var(--f-mono);font-size:12px"></textarea>
     <p class="hint" id="xMsg"></p>
@@ -358,7 +359,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v71</p>
+  <p class="hint">Norsesundskören · stämövning · lite v72</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
