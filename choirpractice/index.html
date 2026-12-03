@@ -330,6 +330,7 @@ details.mixer[open] summary::after{content:"–"}
 
 <section class="sheetx" id="mixSheet" hidden aria-label="Volym och stämmor">
   <div class="sh"><h2>Volym och stämmor</h2><button class="iconbtn" data-close aria-label="Stäng">✕</button></div>
+  <div class="trk" style="margin-bottom:8px"><span style="min-width:0;font-weight:600">Huvudvolym</span><input type="range" id="masterVol" min="0.1" max="1" step="0.05" aria-label="Huvudvolym"></div>
   <div class="tracks" id="tracks"></div>
   <p class="hint">Namnen gissas utifrån tonhöjd. Byt namn om gissningen blir fel, det sparas per sång.</p>
 </section>
@@ -344,15 +345,17 @@ details.mixer[open] summary::after{content:"–"}
   <div class="trow"><span>Noterna visas som<small>Rad scrollar i sidled, Sida visar hela sidan.</small></span><div class="seg" role="group" aria-label="Notlayout" id="layoutSeg"><button data-layout="row">Rad</button><button data-layout="page">Sida</button></div></div>
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
   <div class="trow" id="srcRow" hidden><span>Notfil<small>Byter mellan inlästa filer, till exempel en fil per stämma.</small></span><div class="seg" role="group" aria-label="Notfil" id="srcSeg" hidden></div></div>
+  <div class="trow"><span>Starta från början<small>Återställer sången eller alla inställningar. Sånger du lagt in finns kvar.</small></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="resetSong">Den här sången</button><button class="btn danger" id="resetAll">Allt</button></div></div>
   <details class="mixer" style="margin-top:10px"><summary class="hint" style="cursor:pointer">Inget ljud på iPhone eller iPad?</summary>
-    <p class="hint">Kolla först att ringsignalsknappen på sidan inte står på tyst och att mediavolymen är uppe. Tryck sedan på Testa ljud. Hörs inget, slå på spelläget nedan och testa igen.</p>
+    <p class="hint">Kolla först att ringsignalsknappen på sidan inte står på tyst och att mediavolymen är uppe. Tryck sedan på Testa ljud. Hörs inget, växla spelläget nedan och testa igen.</p>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:10px"><button class="btn" id="sndTest">Testa ljud</button>
     <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mediaOut"> Spela via mediaspelare</label></div>
+    <p class="hint">På: följer telefonens och bilens vanliga volym och visas som mediaspelare.</p>
     <p class="hint" id="sndInfo"></p>
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v68</p>
+  <p class="hint">Norsesundskören · stämövning · lite v69</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -639,7 +642,24 @@ const S = { builtins:[], songs:[], song:null, score:null, set:null, playing:fals
 const saveGlobal = () => LS.set('global2', G);
 const act = () => S.set.singers.slice(0, G.count);
 const resetPlay = () => { S.set.play = {}; act().forEach(id => { if (id) S.set.play[id] = true; }); };
-const saveSong = () => S.song && LS.set('song3:'+S.song.id, S.set);
+const saveSong = () => { if (!S.song) return; LS.set('song3:'+S.song.id, S.set); try{ saveCarry(); }catch(e){} };
+/* Voice choice and mix follow you between songs, matched on voice name (Bas 1, Alt ...). */
+function saveCarry(){
+  const sc = S.score; if (!sc) return; const nm = id => (sc.tracks.find(t => t.id === id) || {}).name || null;
+  const c = { singers: S.set.singers.map(nm), play: Object.keys(S.set.play || {}).filter(id => S.set.play[id]).map(nm).filter(Boolean), vol: {}, mute: {} };
+  sc.tracks.forEach(t => { if (S.set.vol[t.id] != null) c.vol[t.name] = S.set.vol[t.id]; if (S.set.mute[t.id]) c.mute[t.name] = true; });
+  LS.set('carry', c);
+}
+function applyCarry(score){
+  const c = LS.get('carry', null); if (!c) return;
+  const base = n => String(n || '').replace(/ \d+$/, '');
+  const find = n => n ? ((score.tracks.find(t => !t.piano && t.name === n) || score.tracks.find(t => !t.piano && base(t.name) === base(n)) || {}).id || null) : null;
+  const sg = (c.singers || []).map(find); if (sg.some(Boolean)) S.set.singers = [sg[0] || S.set.singers[0], sg[1] || S.set.singers[1]];
+  const pl = {}; (c.play || []).forEach(n => { const id = find(n); if (id) pl[id] = true; });
+  if (Object.keys(pl).length) S.set.play = pl;
+  score.tracks.forEach(t => { const k = Object.keys(c.vol || {}).find(n => n === t.name) || Object.keys(c.vol || {}).find(n => base(n) === base(t.name)); if (k) S.set.vol[t.id] = c.vol[k];
+    if (Object.keys(c.mute || {}).some(n => n === t.name || base(n) === base(t.name))) S.set.mute[t.id] = true; });
+}
 
 function defaultSongSettings(score){
   const t = score.tracks.filter(x => !x.piano);
@@ -650,6 +670,8 @@ function defaultSongSettings(score){
 }
 
 /* ---------- audio ---------- */
+const masterGain = () => 1.3 * (G.vol ?? 0.6);
+const mediaOn = () => G.mediaOut !== false;
 let ac = null, master = null, comp = null, mdest = null, mediaEl = null, nodes = {}, live = new Set();
 /* iOS/iPadOS: Web Audio is muted by the ringer switch and needs a silent buffer plus a looping silent <audio> in the same tap */
 let _iosKick = null;
@@ -670,7 +692,7 @@ function unlockIOS(){
 function routeOut(){
   if (!ac || !comp) return;
   try{ comp.disconnect(); }catch(e){}
-  if (G.mediaOut && ac.createMediaStreamDestination){
+  if (mediaOn() && ac.createMediaStreamDestination){
     if (!mdest) mdest = ac.createMediaStreamDestination();
     comp.connect(mdest);
     if (!mediaEl){ mediaEl = document.createElement('audio'); mediaEl.setAttribute('playsinline', ''); mediaEl.srcObject = mdest.stream; }
@@ -681,11 +703,11 @@ function ensureAudio(){
   if (!ac){
     ac = new (window.AudioContext || window.webkitAudioContext)();
     comp = ac.createDynamicsCompressor(); comp.threshold.value = -6; comp.knee.value = 6; comp.ratio.value = 12; comp.attack.value = 0.003; comp.release.value = 0.12;
-    master = ac.createGain(); master.gain.value = 1.3; master.connect(comp); routeOut();
+    master = ac.createGain(); master.gain.value = masterGain(); master.connect(comp); routeOut();
   }
   if (ac.state !== 'running') { try{ const r = ac.resume(); if (r && r.catch) r.catch(()=>{}); }catch(e){} }
   unlockIOS();
-  if (G.mediaOut && mediaEl){ try{ const pr = mediaEl.play(); if (pr && pr.catch) pr.catch(()=>{}); }catch(e){} }
+  if (mediaOn() && mediaEl){ try{ const pr = mediaEl.play(); if (pr && pr.catch) pr.catch(()=>{}); }catch(e){} }
   if (S.score) S.score.tracks.forEach(t=>{
     if (nodes[t.id]) return;
     const g = ac.createGain(); const p = ac.createStereoPanner ? ac.createStereoPanner() : null;
@@ -799,7 +821,7 @@ function play(from, countIn = G.countIn){
     t0 += n*spb();
   }
   anchorBeat = start; anchorTime = t0; prevAnchor = null; nextIdx = firstIdx(start);
-  S.playing = true; setPlayIcon();
+  S.playing = true; setPlayIcon(); setMediaSession('playing');
   clearInterval(timer); timer = setInterval(tick, 25); tick();
   requestAnimationFrame(frame);
   try{ navigator.wakeLock && navigator.wakeLock.request('screen').then(w=>wake=w).catch(()=>{}); }catch(e){}
@@ -824,11 +846,23 @@ function tick(){
     break;
   }
 }
+function setMediaSession(st){
+  try{
+    if (!('mediaSession' in navigator)) return;
+    if (S.song && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: S.song.title, artist: 'Stämövning', album: 'Norsesundskören' });
+    navigator.mediaSession.playbackState = st;
+    if (!setMediaSession._h){ setMediaSession._h = true;
+      navigator.mediaSession.setActionHandler('play', () => { if (!S.playing) play(); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (S.playing) pause(); });
+      navigator.mediaSession.setActionHandler('stop', () => { if (S.playing) pause(); });
+    }
+  }catch(e){}
+}
 function pause(){
   $('#countdown').hidden = true;
   if (!S.playing) return;
   S.position = Math.max(0, beatNow());
-  S.playing = false; clearInterval(timer); silence(); setPlayIcon();
+  S.playing = false; clearInterval(timer); silence(); setPlayIcon(); setMediaSession('paused');
   try{ wake && wake.release(); }catch(e){} wake = null;
 }
 function restartIfPlaying(){ if (S.playing){ const b = beatNow(); pause(); play(b, false); } }
@@ -1213,7 +1247,7 @@ function renderLyricsUI(){
 $('#songText').addEventListener('input', e => { S.set.text = e.target.value; saveSong(); });
 function toggleLib(open){ const o = open ?? $('#lib').hidden; $('#lib').hidden = !o; $('#libBtn').setAttribute('aria-expanded', o ? 'true' : 'false'); }
 let photoUrls = [], viewSrc = 0;
-async function loadSong(song){
+async function loadSong(song, opts){
   if (S.playing) pause();
   let score;
   try{ score = buildScore(song); }catch(e){ toast(e.message); return; }
@@ -1221,8 +1255,10 @@ async function loadSong(song){
   S.song = song; S.score = score; S.position = 0;
   const saved = LS.get('song3:'+song.id, {});
   if (saved.tempoFile !== (score.tempo || null)) delete saved.bpm;
-  S.set = Object.assign(defaultSongSettings(score), saved, { tempoFile: score.tempo || null });
+  const fresh = !!(opts && opts.fresh), firstTime = !Object.keys(saved).length;
+  S.set = Object.assign(defaultSongSettings(score), fresh ? {} : saved, { tempoFile: score.tempo || null });
   S.set.singers = S.set.singers.map(id => score.tracks.some(t=>t.id===id) ? id : null);
+  if (!fresh && firstTime){ S.set.play = null; applyCarry(score); }
   if (!S.set.play) resetPlay();
   if (!S.set.inst) S.set.inst = song.category === 'cello' ? ['cello','cello'] : ['voice','voice'];
   G.last = song.id; saveGlobal();
@@ -1332,7 +1368,11 @@ $('#bg').onchange = e => { G.bg = e.target.checked; saveGlobal(); renderDuo(); a
 $('#split').onchange = e => { G.split = e.target.checked; saveGlobal(); renderDuo(); applyMix(); };
 $('#giveTone').onclick = giveTone;
 $('#playBtn').onclick = () => S.playing ? pause() : play();
-$('#mediaOut').checked = !!G.mediaOut;
+$('#resetSong').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', async () => { if (!S.song) return; try{ localStorage.removeItem('stamovning:song3:' + S.song.id); }catch(err){} await loadSong(S.song, { fresh: true }); closeSheets(); toast('Sången är återställd.'); });
+$('#resetAll').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', () => { try{ Object.keys(localStorage).filter(k => k.startsWith('stamovning:') && !k.startsWith('stamovning:db')).forEach(k => localStorage.removeItem(k)); }catch(err){} location.reload(); });
+$('#masterVol').value = G.vol ?? 0.6;
+$('#masterVol').oninput = e => { G.vol = +e.target.value; saveGlobal(); if (master) master.gain.setTargetAtTime(masterGain(), ac.currentTime, 0.03); };
+$('#mediaOut').checked = mediaOn();
 $('#mediaOut').onchange = e => { G.mediaOut = e.target.checked; saveGlobal(); if (ac){ routeOut(); } };
 $('#sndTest').onclick = () => {
   const info = $('#sndInfo');
@@ -1341,7 +1381,7 @@ $('#sndTest').onclick = () => {
     const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + 0.05;
     o.frequency.value = 440; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
     o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.7);
-    setTimeout(() => { info.textContent = ac.state === 'running' ? 'Ljudmotorn är igång. Hörde du en ton? Ja: allt fungerar, inget mer att göra. Nej: kolla att ringsignalsknappen inte står på tyst och att mediavolymen är uppe, slå på Spela via mediaspelare och tryck Testa ljud igen.' : 'Ljudmotorn startade inte. Tryck Testa ljud igen.'; }, 400);
+    setTimeout(() => { info.textContent = ac.state === 'running' ? 'Ljudmotorn är igång. Hörde du en ton? Ja: allt fungerar, inget mer att göra. Nej: kolla att ringsignalsknappen inte står på tyst och att mediavolymen är uppe, växla Spela via mediaspelare och tryck Testa ljud igen.' : 'Ljudmotorn startade inte. Tryck Testa ljud igen.'; }, 400);
   }catch(err){ info.textContent = 'Fel: ' + (err.message || err); }
 };
 $('#toStart').onclick = () => { const was = S.playing; if (was) pause(); S.position = range()[0]; showPosition(true); if (was) play(S.position); };
