@@ -359,7 +359,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v72</p>
+  <p class="hint">Norsesundskören · stämövning · lite v73</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -645,6 +645,8 @@ const G = Object.assign({ names:['Person 1','Person 2'], count:2, bg:false, spli
 const S = { builtins:[], songs:[], song:null, score:null, set:null, playing:false, position:0 };
 const saveGlobal = () => LS.set('global2', G);
 const act = () => S.set.singers.slice(0, G.count);
+const boostVol = (id, min) => { if (!id) return; const v = S.set.vol[id] ?? 0.8; if (S.set.mute[id] || v < min){ S.set.vprev = S.set.vprev || {}; if (!S.set.vprev[id]) S.set.vprev[id] = { vol: S.set.vol[id], mute: !!S.set.mute[id] }; S.set.mute[id] = false; S.set.vol[id] = Math.max(v, min); } };
+const restoreVol = id => { const p = (S.set.vprev || {})[id]; if (!p) return; if (p.vol == null) delete S.set.vol[id]; else S.set.vol[id] = p.vol; S.set.mute[id] = p.mute; delete S.set.vprev[id]; };
 const resetPlay = () => { S.set.play = {}; act().forEach(id => { if (id) S.set.play[id] = true; }); };
 const saveSong = () => { if (!S.song) return; LS.set('song3:'+S.song.id, S.set); try{ saveCarry(); }catch(e){} };
 /* Voice choice and mix follow you between songs, matched on voice name (Bas 1, Alt ...). */
@@ -1153,7 +1155,7 @@ function renderDuo(){
   sc.tracks.forEach(t => {
     const b = document.createElement('button'); b.className = 'chip'; b.textContent = names(t.id);
     b.setAttribute('aria-pressed', S.set.play[t.id] ? 'true' : 'false');
-    b.onclick = () => { S.set.play[t.id] = !S.set.play[t.id]; b.setAttribute('aria-pressed', S.set.play[t.id] ? 'true' : 'false'); hintNow(); applyMix(); clearTimeout(S._sst); S._sst = setTimeout(saveSong, 600); };
+    b.onclick = () => { S.set.play[t.id] = !S.set.play[t.id]; if (S.set.play[t.id]) boostVol(t.id, 0.25); else if (!act().includes(t.id)) restoreVol(t.id); renderTracks(); b.setAttribute('aria-pressed', S.set.play[t.id] ? 'true' : 'false'); hintNow(); applyMix(); clearTimeout(S._sst); S._sst = setTimeout(saveSong, 600); };
     pc.appendChild(b);
   });
   $('#bg').checked = G.bg; $('#split').checked = G.split;
@@ -1723,7 +1725,7 @@ renderLyricsUI = function(){ _rlu(); $('#leStart').hidden = !!lyricsNow(); };
 $('#leStart').onclick = () => { const id = act().find(Boolean); if (!id) return; (S.set.lyr ||= {})[id] = [[]]; saveSong(); renderLyricsUI(); closeSheets(); drawLane(S.position); toast('Tryck på raden under stämlinjen för att skriva text på en not.'); };
 const _closeSheets = closeSheets;
 closeSheets = function(){ _closeSheets(); if (drawLane._sel != null){ drawLane._sel = null; if (S.score) drawLane(S.position); }
-  if (S._whoDirty){ S._whoDirty = false; setTimeout(() => { resetPlay(); saveSong(); renderDuo(); renderTracks(); applyMix(); drawLane._last = null; if (S.score) drawLane(S.position); if (G.staves === 'mine') rerenderScore(); }, 30); } };
+  if (S._whoDirty){ S._whoDirty = false; setTimeout(() => { Object.keys(S.set.vprev || {}).forEach(id => { if (!act().includes(id)) restoreVol(id); }); act().forEach(id => boostVol(id, 1)); resetPlay(); saveSong(); renderDuo(); renderTracks(); applyMix(); drawLane._last = null; if (S.score) drawLane(S.position); if (G.staves === 'mine') rerenderScore(); }, 30); } };
 $('#backdrop').onclick = () => closeSheets();
 
 function initCaps(){
