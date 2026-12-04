@@ -90,6 +90,9 @@ button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tempoGrp .tv small{display:block;font-family:var(--f-body);font-size:10px;color:var(--muted)}
 .quick{display:flex;gap:8px}
 .pos{overflow:hidden}
+.navmsg{display:none;flex:1;min-width:0;align-items:center;justify-content:center;text-align:center;padding:0 8px;font-size:12.5px;font-weight:600;line-height:1.2;color:var(--danger)}
+.nav.confirm #barBack,.nav.confirm #barFwd,.nav.confirm .pos{display:none}
+.nav.confirm .navmsg{display:flex}
 .quick,.tp{--qgap:8px}
 .nav{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-sizing:border-box}
 .nav .iconbtn{border:0;background:transparent;width:28px;min-height:44px;flex:none}
@@ -233,6 +236,7 @@ details.mixer[open] summary::after{content:"–"}
       <button class="iconbtn" id="barBack" aria-label="En takt bakåt">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
+      <div class="navmsg" aria-live="polite">Tryck igen för att starta från början</div>
       <div class="pos" aria-live="off"><b><span id="barNo">1</span><span id="barTot"> / 1</span></b><small>takt</small></div>
       <button class="iconbtn" id="barFwd" aria-label="En takt framåt">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
@@ -370,7 +374,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v80</p>
+  <p class="hint">Norsesundskören · stämövning · lite v81</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1395,7 +1399,7 @@ $('#masterVol').value = G.vol ?? 0.6;
 try{ $('#fbName').value = localStorage.getItem('stamovning:fbname') || ''; }catch(e){}
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v80\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v81\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
 $('#hearVol').value = G.hearVol ?? 0.25; $('#hearVol').oninput = e => { G.hearVol = +e.target.value; saveGlobal(); };
@@ -1414,8 +1418,8 @@ $('#sndTest').onclick = () => {
 };
 const beatNowSafe = () => (S.playing && ac ? beatNow() : S.position);
 $('#barStart').onclick = e => { const btn = e.currentTarget, at = beatNowSafe() <= range()[0] + 0.01;
-  if (!at && !btn.dataset.armed){ btn.dataset.armed = '1'; btn.classList.add('armed'); const sm = document.querySelector('.pos small'); sm.textContent = 'tryck igen'; setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('armed'); sm.textContent = 'takt'; }, 3000); return; }
-  delete btn.dataset.armed; btn.classList.remove('armed'); document.querySelector('.pos small').textContent = 'takt'; const was = S.playing; if (was) pause(); S.position = range()[0]; showPosition(true); if (was) play(S.position); };
+  if (!at && !btn.dataset.armed){ btn.dataset.armed = '1'; btn.classList.add('armed'); btn.closest('.nav').classList.add('confirm'); setTimeout(() => { delete btn.dataset.armed; btn.classList.remove('armed'); btn.closest('.nav').classList.remove('confirm'); }, 3000); return; }
+  delete btn.dataset.armed; btn.classList.remove('armed'); btn.closest('.nav').classList.remove('confirm'); const was = S.playing; if (was) pause(); S.position = range()[0]; showPosition(true); if (was) play(S.position); };
 $('#toStart').onclick = () => { const was = S.playing; if (was) pause(); S.position = range()[0]; showPosition(true); if (was) play(S.position); };
 $('#barBack').onclick = () => seekBar(-1);
 $('#barFwd').onclick = () => seekBar(1);
