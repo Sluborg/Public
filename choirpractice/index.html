@@ -374,7 +374,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v82</p>
+  <p class="hint">Norsesundskören · stämövning · lite v83</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1403,8 +1403,9 @@ document.querySelector('.fbtn').addEventListener('click', () => {
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v82\n\n${t}`;
-  location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body); };
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v83\n\n${t}`;
+  location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
+  $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
 $('#hearVol').value = G.hearVol ?? 0.25; $('#hearVol').oninput = e => { G.hearVol = +e.target.value; saveGlobal(); };
 $('#masterVol').oninput = e => { G.vol = +e.target.value; saveGlobal(); if (master) master.gain.setTargetAtTime(masterGain(), ac.currentTime, 0.03); };
