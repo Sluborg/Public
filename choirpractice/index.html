@@ -361,7 +361,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v75</p>
+  <p class="hint">Norsesundskören · stämövning · lite v76</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -822,6 +822,7 @@ function play(from, countIn = G.countIn){
   const [a,b] = range();
   let start = from ?? S.position;
   if (start < a-1e-6 || start >= b-0.05) start = a;
+  if (start <= a + 1e-6) S._pass = 0;
   let t0 = ac.currentTime + 0.08;
   if (countIn){
     const n = Math.max(2, Math.round(S.score.measureLens[measureAt(start)]));
@@ -848,8 +849,10 @@ function tick(){
       tone(n.g, e.midi, Math.max(t, ac.currentTime), Math.min(e.dur, b-e.start)*spb(), 0.3, r >= 0 ? (S.set.inst||[])[r] : 'voice');
     }
     if (hb >= b){
+      const vs = selVerses(lyricsNow());
+      if (!S.set.loop && (S._pass || 0) + 1 < vs.length){ S._pass = (S._pass || 0) + 1; toast('Vers ' + (vs[S._pass] + 1)); prevAnchor = { beat:anchorBeat, time:anchorTime }; anchorTime = beatToTime(b); anchorBeat = a; nextIdx = firstIdx(a); continue; }
       if (S.set.loop){ prevAnchor = { beat:anchorBeat, time:anchorTime }; anchorTime = beatToTime(b); anchorBeat = a; nextIdx = firstIdx(a); continue; }
-      if (ac.currentTime >= beatToTime(b) + 0.2){ pause(); S.position = a; showPosition(); }
+      if (ac.currentTime >= beatToTime(b) + 0.2){ S._pass = 0; pause(); S.position = a; showPosition(); }
     }
     break;
   }
@@ -1058,7 +1061,7 @@ function drawLane(beat){
   const pool = sc.tracks.filter(t => shown.length ? shown.includes(t.id) : true);
   const lo = Math.min(...pool.map(t=>t.lo)) - 2, hi = Math.max(...pool.map(t=>t.hi)) + 2;
   const ly = lyricsNow();
-  const sv = selVerses(ly), top = 22, bot = H - (ly ? 32 + 17 * Math.max(0, sv.length - 1) : 10), Y = m => bot - (m - lo) / Math.max(1, hi - lo) * (bot - top);
+  const svAll = selVerses(ly), sv = (S.playing && !S.set.loop && svAll.length > 1) ? [svAll[Math.min(S._pass || 0, svAll.length - 1)]] : svAll, top = 22, bot = H - (ly ? 32 + 17 * Math.max(0, svAll.length - 1) : 10), Y = m => bot - (m - lo) / Math.max(1, hi - lo) * (bot - top);
   // bar lines + numbers
   g.font = '500 11px "JetBrains Mono", monospace'; g.textBaseline = 'top';
   sc.measureStarts.forEach((ms, i) => {
