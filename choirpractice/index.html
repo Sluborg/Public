@@ -345,6 +345,8 @@ details.mixer[open] summary::after{content:"–"}
   <label class="trow"><span>Inräkning<small>En takt med klick och nedräkning före start.</small></span><input class="sw" type="checkbox" id="countIn"></label>
   <div class="trow"><span>Klang<small>Ljudet för stämmorna.</small></span><div class="seg" role="group" aria-label="Klang" id="timbreSeg"><button data-timbre="piano">Piano</button><button data-timbre="organ">Orgel</button></div></div>
   <label class="trow"><span>Ihållande toner<small>Långa toner håller hela vägen. Av: tonen klingar ut som på ett piano.</small></span><input class="sw" type="checkbox" id="sustain"></label>
+  <div class="trk" style="margin:4px 0"><span style="min-width:0">Min. volym, vald stämma<small style="display:block;color:var(--muted)">Sätts när du väljer vem som övar.</small></span><input type="range" id="selVol" min="0.25" max="1" step="0.05" aria-label="Volym vald stämma"></div>
+  <div class="trk" style="margin:4px 0"><span style="min-width:0">Min. volym, hörd stämma<small style="display:block;color:var(--muted)">Sätts när du slår på en stämma under Hörs.</small></span><input type="range" id="hearVol" min="0.05" max="1" step="0.05" aria-label="Volym hörd stämma"></div>
   <label class="trow"><span>Låga toner en oktav upp<small>Om basen hörs dåligt i telefonens högtalare.</small></span><input class="sw" type="checkbox" id="lift"></label>
   <div class="trow"><span>Noterna visas som<small>Rad scrollar i sidled, Sida visar hela sidan.</small></span><div class="seg" role="group" aria-label="Notlayout" id="layoutSeg"><button data-layout="row">Rad</button><button data-layout="page">Sida</button></div></div>
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
@@ -359,7 +361,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v73</p>
+  <p class="hint">Norsesundskören · stämövning · lite v74</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1155,7 +1157,7 @@ function renderDuo(){
   sc.tracks.forEach(t => {
     const b = document.createElement('button'); b.className = 'chip'; b.textContent = names(t.id);
     b.setAttribute('aria-pressed', S.set.play[t.id] ? 'true' : 'false');
-    b.onclick = () => { S.set.play[t.id] = !S.set.play[t.id]; if (S.set.play[t.id]) boostVol(t.id, 0.25); else if (!act().includes(t.id)) restoreVol(t.id); renderTracks(); b.setAttribute('aria-pressed', S.set.play[t.id] ? 'true' : 'false'); hintNow(); applyMix(); clearTimeout(S._sst); S._sst = setTimeout(saveSong, 600); };
+    b.onclick = () => { S.set.play[t.id] = !S.set.play[t.id]; if (S.set.play[t.id]) boostVol(t.id, G.hearVol ?? 0.25); else if (!act().includes(t.id)) restoreVol(t.id); renderTracks(); b.setAttribute('aria-pressed', S.set.play[t.id] ? 'true' : 'false'); hintNow(); applyMix(); clearTimeout(S._sst); S._sst = setTimeout(saveSong, 600); };
     pc.appendChild(b);
   });
   $('#bg').checked = G.bg; $('#split').checked = G.split;
@@ -1377,6 +1379,8 @@ $('#playBtn').onclick = () => S.playing ? pause() : play();
 $('#resetSong').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', async () => { if (!S.song) return; try{ localStorage.removeItem('stamovning:song3:' + S.song.id); }catch(err){} await loadSong(S.song, { fresh: true }); closeSheets(); toast('Sångens inställningar är nollställda.'); });
 $('#resetAll').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', () => { try{ Object.keys(localStorage).filter(k => k.startsWith('stamovning:') && !k.startsWith('stamovning:db')).forEach(k => localStorage.removeItem(k)); }catch(err){} location.reload(); });
 $('#masterVol').value = G.vol ?? 0.6;
+$('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
+$('#hearVol').value = G.hearVol ?? 0.25; $('#hearVol').oninput = e => { G.hearVol = +e.target.value; saveGlobal(); };
 $('#masterVol').oninput = e => { G.vol = +e.target.value; saveGlobal(); if (master) master.gain.setTargetAtTime(masterGain(), ac.currentTime, 0.03); };
 $('#mediaOut').checked = mediaOn();
 $('#mediaOut').onchange = e => { G.mediaOut = e.target.checked; saveGlobal(); if (ac){ routeOut(); } };
@@ -1725,7 +1729,7 @@ renderLyricsUI = function(){ _rlu(); $('#leStart').hidden = !!lyricsNow(); };
 $('#leStart').onclick = () => { const id = act().find(Boolean); if (!id) return; (S.set.lyr ||= {})[id] = [[]]; saveSong(); renderLyricsUI(); closeSheets(); drawLane(S.position); toast('Tryck på raden under stämlinjen för att skriva text på en not.'); };
 const _closeSheets = closeSheets;
 closeSheets = function(){ _closeSheets(); if (drawLane._sel != null){ drawLane._sel = null; if (S.score) drawLane(S.position); }
-  if (S._whoDirty){ S._whoDirty = false; setTimeout(() => { Object.keys(S.set.vprev || {}).forEach(id => { if (!act().includes(id)) restoreVol(id); }); act().forEach(id => boostVol(id, 1)); resetPlay(); saveSong(); renderDuo(); renderTracks(); applyMix(); drawLane._last = null; if (S.score) drawLane(S.position); if (G.staves === 'mine') rerenderScore(); }, 30); } };
+  if (S._whoDirty){ S._whoDirty = false; setTimeout(() => { Object.keys(S.set.vprev || {}).forEach(id => { if (!act().includes(id)) restoreVol(id); }); act().forEach(id => boostVol(id, G.selVol ?? 1)); resetPlay(); saveSong(); renderDuo(); renderTracks(); applyMix(); drawLane._last = null; if (S.score) drawLane(S.position); if (G.staves === 'mine') rerenderScore(); }, 30); } };
 $('#backdrop').onclick = () => closeSheets();
 
 function initCaps(){
