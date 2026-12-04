@@ -352,6 +352,10 @@ details.mixer[open] summary::after{content:"–"}
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
   <div class="trow" id="srcRow" hidden><span>Notfil<small>Byter mellan inlästa filer, till exempel en fil per stämma.</small></span><div class="seg" role="group" aria-label="Notfil" id="srcSeg" hidden></div></div>
   <div class="trow"><span>Nollställ inställningar<small>Sången eller alla inställningar. Sånger du lagt in finns kvar.</small></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="resetSong">Den här sången</button><button class="btn danger" id="resetAll">Allt</button></div></div>
+  <div class="trow" style="display:block"><span style="display:block;margin-bottom:8px">Feedback<small>Skriv vad som är fel eller vad du saknar. Mejlappen öppnas med allt ifyllt, du trycker bara Skicka.</small></span>
+    <input type="text" id="fbName" placeholder="Ditt namn" maxlength="60" autocomplete="name" style="width:100%;margin-bottom:8px">
+    <textarea id="fbText" rows="4" maxlength="1500" placeholder="Din feedback" style="width:100%"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" type="button" id="fbSend">Skicka via mejl</button></div></div>
   <details class="mixer" style="margin-top:10px"><summary class="hint" style="cursor:pointer">Inget ljud på iPhone eller iPad?</summary>
     <p class="hint">Kolla först att ringsignalsknappen på sidan inte står på tyst och att mediavolymen är uppe. Tryck sedan på Testa ljud. Hörs inget, växla spelläget nedan och testa igen.</p>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:10px"><button class="btn" id="sndTest">Testa ljud</button>
@@ -361,7 +365,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v76</p>
+  <p class="hint">Norsesundskören · stämövning · lite v77</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1383,6 +1387,11 @@ $('#playBtn').onclick = () => S.playing ? pause() : play();
 $('#resetSong').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', async () => { if (!S.song) return; try{ localStorage.removeItem('stamovning:song3:' + S.song.id); }catch(err){} await loadSong(S.song, { fresh: true }); closeSheets(); toast('Sångens inställningar är nollställda.'); });
 $('#resetAll').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', () => { try{ Object.keys(localStorage).filter(k => k.startsWith('stamovning:') && !k.startsWith('stamovning:db')).forEach(k => localStorage.removeItem(k)); }catch(err){} location.reload(); });
 $('#masterVol').value = G.vol ?? 0.6;
+try{ $('#fbName').value = localStorage.getItem('stamovning:fbname') || ''; }catch(e){}
+$('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
+  try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v77\n\n${t}`;
+  location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
 $('#hearVol').value = G.hearVol ?? 0.25; $('#hearVol').oninput = e => { G.hearVol = +e.target.value; saveGlobal(); };
 $('#masterVol').oninput = e => { G.vol = +e.target.value; saveGlobal(); if (master) master.gain.setTargetAtTime(masterGain(), ac.currentTime, 0.03); };
