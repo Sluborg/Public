@@ -1996,7 +1996,15 @@ function finishSing(){
   SING.res = scoreSing();
   showSingResult();
 }
+function prepFrames(fr){
+  const ok = f => f.m != null && f.c > 0.6;
+  fr.forEach((f, i) => { const w = []; for (let k = Math.max(0, i-2); k <= Math.min(fr.length-1, i+2); k++) if (ok(fr[k])) w.push(fr[k].m);
+    if (!ok(f) || w.length < 3){ f.ms = null; return; } w.sort((a,b)=>a-b); f.ms = w[w.length>>1]; f.br = false; });
+  let i = 0; while (i < fr.length){ if (fr[i].ms != null){ i++; continue; } let j = i; while (j < fr.length && fr[j].ms == null) j++;
+    if (i > 0 && j < fr.length && j - i <= 6) for (let k = i; k < j; k++) fr[k].br = true; i = j; }
+}
 function scoreSing(){
+  prepFrames(SING.frames);
   const sc = S.score, id = SING.track, bpm = S.set.bpm, mspb = 60000/bpm;
   const a = SING.startBeat, end = SING.endBeat - 0.25;
   const notes = sc.events.filter(e => e.track === id && e.start >= a - 1e-6 && e.start + Math.min(e.dur, 1) <= end + 0.5 && e.start < end).sort((x,y) => x.start - y.start);
@@ -2006,8 +2014,8 @@ function scoreSing(){
     const prev = notes[i-1];
     const s0 = n.start + Math.min(0.5, n.dur*0.4), s1 = n.start + n.dur - 0.15;
     let tot = 0, ok = 0; const cs = [];
-    for (const f of fr){ if (f.b < s0 || f.b > s1) continue; tot++;
-      if (f.m != null && f.c > 0.6){ const ce = foldCents(f.m, n.midi); cs.push(ce); if (Math.abs(ce) <= TOL) ok++; } }
+    for (const f of fr){ if (f.b < s0 || f.b > s1 || f.br) continue; tot++;
+      if (f.ms != null){ const ce = foldCents(f.ms, n.midi); cs.push(ce); if (Math.abs(ce) <= TOL) ok++; } }
     const med = cs.length ? cs.slice().sort((x,y)=>x-y)[cs.length>>1] : null;
     // onset: first run of 3 matching frames near the note start
     let onset = null;
