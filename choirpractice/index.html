@@ -210,10 +210,6 @@ details.mixer[open] summary::after{content:"–"}
     <div class="sheethead">
       <div class="now" id="nowNotes"></div>
       <div class="seg" role="group" aria-label="Vers" id="verseSeg" hidden></div>
-      <div class="seg" role="group" aria-label="Visa">
-        <button data-view="score" aria-pressed="true">Noter</button>
-        <button data-view="photo" id="photoBtn">Original</button>
-      </div>
     </div>
     <canvas id="lane"></canvas>
     <div class="sheet" id="sheet">
@@ -361,6 +357,7 @@ details.mixer[open] summary::after{content:"–"}
   <div class="trk" style="margin:4px 0"><span style="min-width:0">Min. volym, vald stämma<small style="display:block;color:var(--muted)">Sätts när du väljer vem som övar.</small></span><input type="range" id="selVol" min="0.25" max="1" step="0.05" aria-label="Volym vald stämma"></div>
   <div class="trk" style="margin:4px 0"><span style="min-width:0">Min. volym, hörd stämma<small style="display:block;color:var(--muted)">Sätts när du slår på en stämma under Hörs.</small></span><input type="range" id="hearVol" min="0.05" max="1" step="0.05" aria-label="Volym hörd stämma"></div>
   <label class="trow"><span>Låga toner en oktav upp<small>Om basen hörs dåligt i telefonens högtalare.</small></span><input class="sw" type="checkbox" id="lift"></label>
+  <div class="trow" id="viewRow" hidden><span>Under tonlinjen<small>Noter ritade av appen, eller Original (bild av papperet).</small></span><div class="seg" role="group" aria-label="Visa"><button data-view="score" aria-pressed="true">Noter</button><button data-view="photo" id="photoBtn">Original</button></div></div>
   <div class="trow"><span>Noterna visas som<small>Rad scrollar i sidled, Sida visar hela sidan.</small></span><div class="seg" role="group" aria-label="Notlayout" id="layoutSeg"><button data-layout="row">Rad</button><button data-layout="page">Sida</button></div></div>
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
   <div class="trow" id="srcRow" hidden><span>Notfil<small>Byter mellan inlästa filer, till exempel en fil per stämma.</small></span><div class="seg" role="group" aria-label="Notfil" id="srcSeg" hidden></div></div>
@@ -374,7 +371,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v85</p>
+  <p class="hint">Norsesundskören · stämövning · lite v86</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1310,6 +1307,7 @@ async function showSource(i){
   const ph = $('#photos'); ph.innerHTML = '';
   photoUrls.forEach((u, k) => { const im = document.createElement('img'); im.src = u; im.alt = 'Originalbild sida ' + (k+1); im.loading = 'lazy'; ph.appendChild(im); });
   $('#photoBtn').hidden = !photoUrls.length;
+  $('#viewRow').hidden = !photoUrls.length;
   setView('score');
   await renderScore(src.xml);
   showPosition(true);
@@ -1408,7 +1406,7 @@ document.querySelector('.fbtn').addEventListener('click', () => {
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v85\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v86\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };

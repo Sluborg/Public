@@ -151,7 +151,8 @@ input.sw:checked{background:var(--accent)} input.sw:checked::after{left:21px}
 .livewrap canvas{width:100%;height:100%;display:block}
 .singbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:10px;background:var(--fg);color:var(--bg);padding:8px 10px 8px 14px;border-radius:999px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
 .singbar[hidden]{display:none}
-.singbar i{width:12px;height:12px;border-radius:50%;background:#e5484d;transition:transform .08s}
+.singbar i{flex:none;width:12px;height:12px;border-radius:50%;background:#e5484d;transition:transform .08s}
+.singbar span{white-space:nowrap}
 .singbar button{border:0;border-radius:999px;padding:6px 12px;font-weight:600;background:var(--bg);color:var(--fg)}
 .big2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 12px}
 .big2 div{background:var(--surface2,var(--line));border-radius:14px;padding:14px;text-align:center}
@@ -233,10 +234,6 @@ details.mixer[open] summary::after{content:"–"}
     <div class="sheethead">
       <div class="now" id="nowNotes"></div>
       <div class="seg" role="group" aria-label="Vers" id="verseSeg" hidden></div>
-      <div class="seg" role="group" aria-label="Visa">
-        <button data-view="score" aria-pressed="true">Noter</button>
-        <button data-view="photo" id="photoBtn">Original</button>
-      </div>
     </div>
     <canvas id="lane"></canvas>
     <div class="sheet" id="sheet">
@@ -412,6 +409,7 @@ details.mixer[open] summary::after{content:"–"}
   <div class="trk" style="margin:4px 0"><span style="min-width:0">Min. volym, vald stämma<small style="display:block;color:var(--muted)">Sätts när du väljer vem som övar.</small></span><input type="range" id="selVol" min="0.25" max="1" step="0.05" aria-label="Volym vald stämma"></div>
   <div class="trk" style="margin:4px 0"><span style="min-width:0">Min. volym, hörd stämma<small style="display:block;color:var(--muted)">Sätts när du slår på en stämma under Hörs.</small></span><input type="range" id="hearVol" min="0.05" max="1" step="0.05" aria-label="Volym hörd stämma"></div>
   <label class="trow"><span>Låga toner en oktav upp<small>Om basen hörs dåligt i telefonens högtalare.</small></span><input class="sw" type="checkbox" id="lift"></label>
+  <div class="trow" id="viewRow" hidden><span>Under tonlinjen<small>Noter ritade av appen, eller Original (bild av papperet).</small></span><div class="seg" role="group" aria-label="Visa"><button data-view="score" aria-pressed="true">Noter</button><button data-view="photo" id="photoBtn">Original</button></div></div>
   <div class="trow"><span>Noterna visas som<small>Rad scrollar i sidled, Sida visar hela sidan.</small></span><div class="seg" role="group" aria-label="Notlayout" id="layoutSeg"><button data-layout="row">Rad</button><button data-layout="page">Sida</button></div></div>
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
   <div class="trow" id="srcRow" hidden><span>Notfil<small>Byter mellan inlästa filer, till exempel en fil per stämma.</small></span><div class="seg" role="group" aria-label="Notfil" id="srcSeg" hidden></div></div>
@@ -425,7 +423,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v85 självtest-test</p>
+  <p class="hint">Norsesundskören · stämövning · lite v86 självtest-test</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1361,6 +1359,7 @@ async function showSource(i){
   const ph = $('#photos'); ph.innerHTML = '';
   photoUrls.forEach((u, k) => { const im = document.createElement('img'); im.src = u; im.alt = 'Originalbild sida ' + (k+1); im.loading = 'lazy'; ph.appendChild(im); });
   $('#photoBtn').hidden = !photoUrls.length;
+  $('#viewRow').hidden = !photoUrls.length;
   setView('score');
   await renderScore(src.xml);
   showPosition(true);
@@ -1459,7 +1458,7 @@ document.querySelector('.fbtn').addEventListener('click', () => {
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v85 självtest-test\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v86 självtest-test\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1915,7 +1914,7 @@ async function startSing(){
   SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
   closeSheets();
   S.position = range()[0]; S._pass = 0; showPosition(true);
-  $('#singBar').hidden = false; $('#singTxt').textContent = 'Tryck play när du är redo';
+  $('#singBar').hidden = false; $('#singTxt').textContent = 'Tryck play';
   $('#liveWrap').hidden = false; SING.lastB = S.position; requestAnimationFrame(liveLoop);
 }
 function beginRec(){
