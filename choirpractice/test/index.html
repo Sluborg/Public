@@ -289,7 +289,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v101 · 2026-12-05 17:20</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v102 · 2026-12-05 17:55</p>
   </div>
 </div>
 
@@ -442,7 +442,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v101 · 2026-12-05 17:20</p>
+  <p class="hint">Norsesundskören · stämövning · test v102 · 2026-12-05 17:55</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1137,9 +1137,11 @@ function singPts(X, Y){
   const fr = SING.frames, tn = SING.tn, pts = []; if (!tn) return pts;
   for (let i = fr.length - 1; i >= 0; i--){
     const f = fr[i]; if (X(f.b) < -20) break;
-    const n = tn.find(e => f.b >= e.start && f.b < e.start + e.dur); if (!n || f.m == null || f.c < 0.5 || f.b < n.start + 0.12 || f.b > n.start + n.dur - 0.15){ pts.push(null); continue; }
+    const n = tn.find(e => f.b >= e.start && f.b < e.start + e.dur); if (!n){ pts.push(null); continue; }
+    const inWin = f.b >= n.start + Math.min(0.6 * S.set.bpm / 60, n.dur * 0.5) && f.b <= n.start + n.dur - 0.15;
+    if (f.m == null || f.c < 0.5 || f.b < n.start + 0.12 || f.b > n.start + n.dur - 0.15){ pts.push(inWin ? { x: X(f.b), b: f.b, sil: true, sc: true } : null); continue; }
     const win = []; for (let k = Math.max(0, i - 4); k <= i; k++){ const q = fr[k]; if (q.m != null && q.c > 0.5) win.push(foldCents(q.m, n.midi)); }
-    if (win.length < 2){ pts.push(null); continue; }
+    if (win.length < 2){ pts.push(inWin ? { x: X(f.b), b: f.b, sil: true, sc: true } : null); continue; }
     win.sort((a, b) => a - b); const ce = win[win.length >> 1];
     pts.push({ x: X(f.b), b: f.b, y: Y(n.midi + Math.max(-4, Math.min(4, ce / 100))), ok: Math.abs(ce) <= TOL, near: Math.abs(ce) <= TOL * 2, sc: f.b >= n.start + Math.min(0.6 * S.set.bpm / 60, n.dur * 0.5) });
   }
@@ -1147,7 +1149,7 @@ function singPts(X, Y){
 }
 function singOk(X, W){
   const out = [], pts = singPts(X, x => 0); 
-  for (let k = 0; k < pts.length; k++){ const p = pts[k]; if (!p || !p.near) continue; const nx = pts[k+1] ? pts[k+1].x : p.x + 3; out.push({ b: p.b, x: p.x, ok: p.ok, w: Math.max(2, Math.min(28, nx - p.x) + 0.5) }); }
+  for (let k = 0; k < pts.length; k++){ const p = pts[k]; if (!p || !(p.near || p.sil)) continue; const nx = pts[k+1] ? pts[k+1].x : p.x + 3; out.push({ b: p.b, x: p.x, ok: p.ok, sil: p.sil, w: Math.max(2, Math.min(28, nx - p.x) + 0.5) }); }
   return out;
 }
 function drawLane(beat){
@@ -1195,7 +1197,7 @@ function drawLane(beat){
       g.globalAlpha = 1;
       if (st){
         g.save(); roundRect(g, x1 + 1, y - h/2, bw, h, 4); g.clip();
-        okf.forEach(o => { if (o.b >= n.start - 1e-6 && o.b < n.start + n.dur){ g.fillStyle = o.ok ? '#1fb85a' : '#f5b301'; g.fillRect(o.x, y - h/2, o.w, h); } });
+        okf.forEach(o => { if (o.b >= n.start - 1e-6 && o.b < n.start + n.dur){ g.fillStyle = o.sil ? '#c8cdd6' : o.ok ? '#1fb85a' : '#f5b301'; g.fillRect(o.x, y - h/2, o.w, h); } });
         g.restore(); g.strokeStyle = 'rgba(120,130,145,.8)'; g.lineWidth = 1; roundRect(g, x1 + 1, y - h/2, bw, h, 4); g.stroke();
       }
       if (x2 - x1 > 26){ g.fillStyle = st ? '#1b2230' : '#fff'; g.font = '600 10px Inter, sans-serif'; g.textBaseline = 'middle'; g.fillText(noteName(n.midi), x1 + 5, y + 0.5); }
@@ -1206,8 +1208,8 @@ function drawLane(beat){
   // self-test: only the off-pitch parts are drawn as a red line, the hits fill the bars green
   if (selfOn() && SING.running && SING.frames.length){
     g.lineWidth = 7; g.lineCap = 'round'; g.strokeStyle = '#e5484d'; g.fillStyle = '#e5484d'; const rp = singPts(X, Y);
-    for (let k = 0; k < rp.length; k++){ const a = rp[k]; if (!a || a.near || !a.sc) continue; const pr = rp[k-1];
-      if (pr && !pr.near && pr.sc && a.x - pr.x < 40){ g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(a.x, a.y); g.stroke(); } else { g.beginPath(); g.arc(a.x, a.y, 3.5, 0, 7); g.fill(); } }
+    for (let k = 0; k < rp.length; k++){ const a = rp[k]; if (!a || a.near || a.sil || !a.sc) continue; const pr = rp[k-1];
+      if (pr && !pr.near && !pr.sil && pr.sc && a.x - pr.x < 40){ g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(a.x, a.y); g.stroke(); } else { g.beginPath(); g.arc(a.x, a.y, 3.5, 0, 7); g.fill(); } }
   }
   // lyrics (one verse) under the bars, each syllable on the start of the singer's note, left-aligned.
   // A syllable held over several notes is written out: "Ooh…", "…ooh…", "…ooh".
@@ -1506,7 +1508,7 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v101 · 2026-12-05 17:20\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v102 · 2026-12-05 17:55\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1917,9 +1919,9 @@ function yin(buf, sr){
   const n = buf.length >> 1, tmin = Math.floor(sr/1000), tmax = Math.min(n-1, Math.floor(sr/70));
   let e = 0; for (let i=0;i<buf.length;i++) e += buf[i]*buf[i];
   const rms = Math.sqrt(e/buf.length);
-  if (rms < 0.01) return { f:0, c:0, rms };
+  if (rms < 0.004) return { f:0, c:0, rms };
   const d = new Float32Array(tmax+1);
-  for (let t=tmin; t<=tmax; t++){ let sum=0; for (let i=0;i<n;i++){ const x = buf[i]-buf[i+t]; sum += x*x; } d[t] = sum; }
+  for (let t=1; t<=tmax; t++){ let sum=0; for (let i=0;i<n;i++){ const x = buf[i]-buf[i+t]; sum += x*x; } d[t] = sum; }
   let run = 0; const cm = new Float32Array(tmax+1); cm[0]=1;
   for (let t=1;t<=tmax;t++){ run += d[t]; cm[t] = t < tmin ? 1 : d[t]*t/(run||1); }
   let tau = -1;
@@ -2070,9 +2072,9 @@ function finishSing(){
   showSingResult();
 }
 function prepFrames(fr){
-  const ok = f => f.m != null && f.c > 0.6;
+  const ok = f => f.m != null && f.c > 0.5;
   fr.forEach((f, i) => { const w = []; for (let k = Math.max(0, i-2); k <= Math.min(fr.length-1, i+2); k++) if (ok(fr[k])) w.push(fr[k].m);
-    if (!ok(f) || w.length < 3){ f.ms = null; return; } w.sort((a,b)=>a-b); f.ms = w[w.length>>1]; f.br = false; });
+    if (!ok(f) || w.length < 2){ f.ms = null; return; } w.sort((a,b)=>a-b); f.ms = w[w.length>>1]; f.br = false; });
   let i = 0; while (i < fr.length){ if (fr[i].ms != null){ i++; continue; } let j = i; while (j < fr.length && fr[j].ms == null) j++;
     if (i > 0 && j < fr.length && j - i <= 6) for (let k = i; k < j; k++) fr[k].br = true; i = j; }
 }
@@ -2088,7 +2090,7 @@ function scoreSing(){
     const s0 = n.start + Math.min(0.6 * bpm / 60, n.dur * 0.5), s1 = n.start + n.dur - 0.15;
     let tot = 0, ok = 0; const cs = [];
     for (const f of fr){ if (f.b < s0 || f.b > s1 || f.br) continue; tot++;
-      if (f.ms != null){ const ce = foldCents(f.ms, n.midi); cs.push(ce); if (Math.abs(ce) <= TOL) ok++; } }
+      if (f.ms != null){ const ce = foldCents(f.ms, n.midi); cs.push(ce); if (Math.abs(ce) <= TOL) ok++; else if (Math.abs(ce) <= TOL * 2) ok += 0.5; } }
     const med = cs.length ? cs.slice().sort((x,y)=>x-y)[cs.length>>1] : null;
     // onset: first run of 3 matching frames near the note start
     let onset = null;
@@ -2150,7 +2152,7 @@ function showSingResult(){
   openSheet('singSheet');
   $('#singIntro').hidden = true; $('#singTrain').hidden = true; $('#singRes').hidden = false;
   const r = SING.res, vd = v => v >= 80 ? 'Sitter' : v >= 60 ? 'På väg' : 'Öva mer';
-  if (!r.nNotes || !SING.frames.length){ $('#rTone').textContent = '–'; $('#rTime').textContent = '–'; $('#rToneL').textContent = 'Ton'; $('#rTimeL').textContent = 'Timing'; $('#coach').innerHTML = '<li>Inget hördes. Kolla att mikrofonen är på och sjung ut.</li>'; }
+  if (!r.nNotes || SING.frames.filter(f => f.m != null).length < Math.max(5, SING.frames.length * 0.05)){ $('#rTone').textContent = '–'; $('#rTime').textContent = '–'; $('#rToneL').textContent = 'Ton'; $('#rTimeL').textContent = 'Timing'; $('#coach').innerHTML = '<li>Inget hördes. Kolla att mikrofonen är på och sjung ut.</li>'; }
   else { $('#rTone').textContent = r.tone + '%'; $('#rTime').textContent = r.time + '%'; $('#rToneL').textContent = 'Ton · ' + vd(r.tone); $('#rTimeL').textContent = 'Timing · ' + vd(r.time); $('#coach').innerHTML = coachTips(r).map(t => '<li>' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join(''); }
   singTab(SING.tab || 'kurva');
 }
