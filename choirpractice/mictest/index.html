@@ -12,11 +12,13 @@ button.p{background:var(--acc);color:#fff;border-color:transparent;font-weight:6
 pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:12px;font-size:13px;overflow:auto;border:1px solid #8a93a033}
 </style></head><body>
 <h1>Mic-test</h1>
-<p class="mut">Tar upp vad mikrofonen hör och ger dig en text att kopiera. Ha hörlurar på först. Ta sedan av dem och kör en gång till om du vill se om mikrofonen hör högtalaren.</p>
-<button class="p" id="go">Starta test</button>
+<p class="mut">Tar upp vad mikrofonen hör och ger dig en text att kopiera. Ha hörlurar på först. Du behöver inte kunna tonernas namn, appen säger bara för högt eller lågt. Ta sedan av dem och kör en gång till om du vill se om mikrofonen hör högtalaren.</p>
+<button class="p" id="go">1. Grundtest (tyst, högtalare, en ton)</button>
+<button class="p" id="t3">2. Tre toner: sjung efter (✓ rätt, ↑ högre, ↓ lägre)</button>
+<button class="p" id="free">3. Sjung fritt i 20 s (t.ex. nationalsången)</button>
 <div class="step"><div class="mut" id="stepTxt">Redo</div><div class="big" id="note">–</div><div class="meter"><i id="lvl"></i></div><div class="mut" id="live"></div></div>
 <pre id="out" hidden></pre>
-<button id="copy" hidden>Kopiera resultat</button>
+<button id="copy" hidden>Kopiera alla resultat</button><button id="clr" hidden>Rensa</button>
 <script>
 const $ = s => document.querySelector(s), sleep = ms => new Promise(r => setTimeout(r, ms));
 const NN = ['C','Ciss','D','Ess','E','F','Fiss','G','Ass','A','B','H'].map((n,i)=>n);
@@ -37,8 +39,11 @@ function yin(buf, sr){
 function goertzel(buf, f, sr){ const c = 2*Math.cos(2*Math.PI*f/sr); let s1=0,s2=0; for (let i=0;i<buf.length;i++){ const s0 = buf[i]+c*s1-s2; s2=s1; s1=s0; } return Math.sqrt(s1*s1+s2*s2-c*s1*s2)/buf.length; }
 const db = v => v > 0 ? (20*Math.log10(v)).toFixed(1) : '-inf';
 const med = a => { if (!a.length) return null; const s = a.slice().sort((x,y)=>x-y); return s[s.length>>1]; };
+const LOG = []; window.lastMed = null;
+function render(){ $('#out').textContent = LOG.join('\n\n----\n\n'); $('#out').hidden = !LOG.length; $('#copy').hidden = !LOG.length; $('#clr').hidden = !LOG.length; }
+$('#clr').onclick = () => { LOG.length = 0; render(); };
 $('#go').onclick = async () => {
-  $('#go').disabled = true; $('#out').hidden = true; $('#copy').hidden = true;
+  $('#go').disabled = true;
   const R = [], add = t => R.push(t), step = t => $('#stepTxt').textContent = t;
   const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
   add('Mic-test ' + new Date().toISOString());
@@ -53,7 +58,7 @@ $('#go').onclick = async () => {
   try{ const dv = await navigator.mediaDevices.enumerateDevices(); add('Ljudenheter: in=' + dv.filter(d=>d.kind==='audioinput').length + ', ut=' + dv.filter(d=>d.kind==='audiooutput').length + (dv.some(d=>d.label) ? ' (' + dv.filter(d=>d.kind==='audioinput').map(d=>d.label).join(' / ') + ')' : '')); }catch(e){}
   const an = ac.createAnalyser(); an.fftSize = 2048; ac.createMediaStreamSource(stream).connect(an); const buf = new Float32Array(2048);
   const grab = () => { an.getFloatTimeDomainData(buf); return yin(buf, ac.sampleRate); };
-  const show = r => { $('#lvl').style.width = Math.min(100, r.rms*400) + '%'; $('#note').textContent = r.f ? nm(69+12*Math.log2(r.f/440)) : '–'; $('#live').textContent = r.f ? r.f.toFixed(1) + ' Hz, säkerhet ' + r.c.toFixed(2) : 'ingen ton'; };
+  const show = r => { $('#lvl').style.width = Math.min(100, r.rms*400) + '%'; $('#note').textContent = r.f ? '♪' : '–'; $('#live').textContent = r.f ? r.f.toFixed(1) + ' Hz, säkerhet ' + r.c.toFixed(2) : 'ingen ton'; };
   // 1: silence
   step('1/3 Var tyst i 3 sekunder'); let rms = [];
   for (let i=0;i<60;i++){ await sleep(50); const r = grab(); show(r); rms.push(r.rms); }
@@ -71,14 +76,69 @@ $('#go').onclick = async () => {
   while (performance.now() - T0 < 6000){ await sleep(25); const r = grab(); r.m = r.f ? 69+12*Math.log2(r.f/440) : null; fr.push(r); show(r); }
   const v = fr.filter(f => f.m != null && f.c > 0.6), md = med(v.map(f=>f.m));
   add('Sång: ' + fr.length + ' mätningar, ' + v.length + ' med säker ton (' + Math.round(100*v.length/fr.length) + '%)');
-  if (md != null){
+  if (md != null){ window.lastMed = md;
     const dev = v.map(f => (f.m - md)*100), sd = Math.sqrt(dev.reduce((a,b)=>a+b*b,0)/dev.length), jumps = v.filter(f => Math.abs(f.m - md) > 5).length;
     add('Mediantonhöjd: ' + nm(md) + ' (' + (440*Math.pow(2,(md-69)/12)).toFixed(1) + ' Hz), spridning ' + sd.toFixed(0) + ' cent, hopp över 5 halvtoner: ' + jumps);
     add('Nivå sång: snitt ' + db(v.reduce((a,f)=>a+f.rms,0)/v.length) + ' dBFS, max ' + db(Math.max(...fr.map(f=>f.rms))) + ' dBFS, snittsäkerhet ' + (v.reduce((a,f)=>a+f.c,0)/v.length).toFixed(2));
     const h = {}; v.forEach(f => { const k = nm(f.m); h[k] = (h[k]||0)+1; }); add('Toner som hördes: ' + Object.entries(h).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,c])=>k+' '+Math.round(100*c/v.length)+'%').join(', '));
   } else add('Ingen tydlig ton hördes.');
   stream.getTracks().forEach(t => t.stop()); finish();
-  function finish(){ $('#out').textContent = R.join('\n'); $('#out').hidden = false; $('#copy').hidden = false; $('#go').disabled = false; step('Klart. Tryck Kopiera resultat.'); $('#note').textContent = '✓'; }
+  function finish(){ LOG.push(R.join('\n')); render(); $('#go').disabled = false; step('Klart. Tryck Kopiera alla resultat.'); $('#note').textContent = '✓'; }
 };
-$('#copy').onclick = async () => { const t = $('#out').textContent; try{ await navigator.clipboard.writeText(t); $('#copy').textContent = 'Kopierat!'; }catch(e){ const r = document.createRange(); r.selectNodeContents($('#out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); $('#copy').textContent = 'Kopierat (eller markerat)'; } setTimeout(()=>$('#copy').textContent='Kopiera resultat', 2500); };
+$('#copy').onclick = async () => { const t = $('#out').textContent; try{ await navigator.clipboard.writeText(t); $('#copy').textContent = 'Kopierat!'; }catch(e){ const r = document.createRange(); r.selectNodeContents($('#out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); $('#copy').textContent = 'Kopierat (eller markerat)'; } setTimeout(()=>$('#copy').textContent='Kopiera alla resultat', 2500); };
+
+async function session(){
+  const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+  const an = ac.createAnalyser(); an.fftSize = 2048; ac.createMediaStreamSource(stream).connect(an); const buf = new Float32Array(2048);
+  const grab = () => { an.getFloatTimeDomainData(buf); const r = yin(buf, ac.sampleRate); r.m = r.f ? 69+12*Math.log2(r.f/440) : null; r.t = performance.now(); return r; };
+  const show = (r, tg) => { $('#lvl').style.width = Math.min(100, r.rms*400) + '%'; if (r.m == null || r.c < 0.6){ $('#note').textContent = '–'; $('#live').textContent = 'ingen ton'; return; } if (tg == null){ $('#note').textContent = '♪'; $('#live').textContent = r.f.toFixed(0) + ' Hz'; return; } const c = fold(r.m, tg); $('#note').textContent = Math.abs(c) <= 80 ? '✓' : c > 0 ? '↓' : '↑'; $('#live').textContent = Math.abs(c) <= 80 ? 'Rätt' : c > 0 ? 'För högt, sjung lägre' : 'För lågt, sjung högre'; };
+  return { ac, stream, grab, show, end(){ stream.getTracks().forEach(t=>t.stop()); ac.close(); } };
+}
+const fold = (m, t) => (((m - t + 6) % 12 + 12) % 12 - 6) * 100;
+const pct = (a, f) => a.length ? Math.round(100*a.filter(f).length/a.length) : 0;
+function playTone(ac, midi, dur){ const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; o.frequency.value = 440*Math.pow(2,(midi-69)/12); o.connect(g); g.connect(ac.destination); const t = ac.currentTime; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(0.35,t+0.05); g.gain.setValueAtTime(0.35,t+dur-0.1); g.gain.linearRampToValueAtTime(0,t+dur); o.start(t); o.stop(t+dur+0.05); }
+$('#t3').onclick = async () => {
+  const btns = ['#go','#t3','#free'].map(x=>$(x)); btns.forEach(b=>b.disabled = true);
+  const R = ['3 toner ' + new Date().toISOString(), 'Enhet: ' + navigator.userAgent];
+  let S; try{ S = await session(); }catch(e){ R.push('MIKROFON FEL: ' + e.name); LOG.push(R.join('\n')); render(); btns.forEach(b=>b.disabled=false); return; }
+  const base = Math.round(window.lastMed ?? 57), targets = [base, base+4, base+7];
+  R.push('Referenstoner: ' + targets.map(nm).join(', ') + (window.lastMed != null ? ' (utifrån din ton i grundtestet)' : ' (standard, kör grundtestet först för att anpassa)'));
+  for (let k=0;k<3;k++){
+    const tg = targets[k]; $('#stepTxt').textContent = 'Ton ' + (k+1) + ' av 3: lyssna på tonen'; await sleep(400); playTone(S.ac, tg, 1.4); await sleep(1700);
+    $('#stepTxt').textContent = 'Sjung samma ton nu (3 s)'; const fr = [], T0 = performance.now();
+    while (performance.now() - T0 < 3200){ await sleep(25); const r = S.grab(); S.show(r, tg); fr.push(r); }
+    const v = fr.filter(f => f.m != null && f.c > 0.6), cs = v.map(f => fold(f.m, tg));
+    let hit = null; for (let i=0;i<v.length-2;i++){ if ([0,1,2].every(j => Math.abs(fold(v[i+j].m, tg)) < 50)){ hit = Math.round(v[i].t - T0); break; } }
+    const md = cs.length ? cs.slice().sort((a,b)=>a-b)[cs.length>>1] : null, sd = cs.length ? Math.sqrt(cs.reduce((a,b)=>a+(b-md)*(b-md),0)/cs.length) : null;
+    R.push('Ton ' + (k+1) + ' (' + nm(tg) + '): hördes ' + v.length + '/' + fr.length + ', median ' + (md == null ? '-' : (md>0?'+':'') + Math.round(md) + ' cent') + ', spridning ' + (sd == null ? '-' : Math.round(sd)) + ' cent, inom ±50: ' + pct(cs, c => Math.abs(c) <= 50) + '%, ±80: ' + pct(cs, c => Math.abs(c) <= 80) + '%, ±100: ' + pct(cs, c => Math.abs(c) <= 100) + '%, första träff efter ' + (hit == null ? 'aldrig' : hit + ' ms'));
+    await sleep(300);
+  }
+  S.end(); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = 'Klart. Kopiera alla resultat.'; $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
+};
+$('#free').onclick = async () => {
+  const btns = ['#go','#t3','#free'].map(x=>$(x)); btns.forEach(b=>b.disabled = true);
+  const R = ['Fri sång ' + new Date().toISOString(), 'Enhet: ' + navigator.userAgent];
+  let S; try{ S = await session(); }catch(e){ R.push('MIKROFON FEL: ' + e.name); LOG.push(R.join('\n')); render(); btns.forEach(b=>b.disabled=false); return; }
+  $('#stepTxt').textContent = 'Sjung en sång du kan, 20 sekunder. Start om 3...'; await sleep(1000); $('#stepTxt').textContent = 'Start om 2...'; await sleep(1000); $('#stepTxt').textContent = 'Start om 1...'; await sleep(1000);
+  $('#stepTxt').textContent = 'Sjung nu!'; const fr = [], T0 = performance.now();
+  while (performance.now() - T0 < 20000){ await sleep(25); const r = S.grab(); S.show(r); fr.push(r); }
+  S.end();
+  const v = fr.filter(f => f.m != null && f.c > 0.6);
+  R.push('Mätningar: ' + fr.length + ', med säker ton: ' + v.length + ' (' + Math.round(100*v.length/fr.length) + '%)');
+  if (v.length < 10){ R.push('För lite ton hördes.'); }
+  else {
+    const ms = v.map(f=>f.m).sort((a,b)=>a-b), lo = ms[Math.floor(ms.length*0.05)], hi = ms[Math.floor(ms.length*0.95)];
+    R.push('Omfång (5-95%): ' + nm(lo) + ' till ' + nm(hi) + ' (' + Math.round(hi-lo) + ' halvtoner), median ' + nm(ms[ms.length>>1]));
+    // notes: segments where rounded semitone stays within 60 cents for >=120 ms
+    const segs = []; let cur = null;
+    fr.forEach(f => { const ok = f.m != null && f.c > 0.6; if (ok && cur && Math.abs(f.m - cur.sum/cur.n) < 0.6){ cur.sum += f.m; cur.n++; cur.t1 = f.t; } else { if (cur && cur.t1 - cur.t0 >= 120) segs.push(cur); cur = ok ? { sum:f.m, n:1, t0:f.t, t1:f.t } : null; } });
+    if (cur && cur.t1 - cur.t0 >= 120) segs.push(cur);
+    const devs = segs.map(sg => { const m = sg.sum/sg.n; return (m - Math.round(m))*100; });
+    R.push('Stabila toner: ' + segs.length + ', snittavvikelse från närmaste halvton: ' + (devs.reduce((a,b)=>a+Math.abs(b),0)/devs.length).toFixed(0) + ' cent');
+    R.push('Första tonerna (namn:ms): ' + segs.slice(0,30).map(sg => nm(sg.sum/sg.n) + ':' + Math.round(sg.t1-sg.t0)).join(' '));
+    const jumps = []; for (let i=1;i<segs.length;i++) jumps.push(Math.round(segs[i].sum/segs[i].n - segs[i-1].sum/segs[i-1].n)); R.push('Steg mellan toner (halvtoner): ' + jumps.slice(0,30).join(' '));
+  }
+  LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = 'Klart. Kopiera alla resultat.'; $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
+};
 </script></body></html>
