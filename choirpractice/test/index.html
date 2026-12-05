@@ -143,7 +143,9 @@ input.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28p
 input.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
 input.sw:checked{background:var(--accent)} input.sw:checked::after{left:21px}
 .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
-.singbtn{width:100%;margin-top:8px}
+.btmrow{display:flex;gap:8px;margin-top:8px}
+.btmrow .btn{flex:1;margin-top:0}
+.singbtn{margin-top:8px}
 .livewrap{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top,0px));z-index:59;width:calc(100% - 20px);max-width:600px;height:170px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25);overflow:hidden}
 .livewrap[hidden]{display:none}
 .livewrap canvas{width:100%;height:100%;display:block}
@@ -277,8 +279,8 @@ details.mixer[open] summary::after{content:"–"}
       </button>
       <button class="btn" data-sheet="textSheet">Text</button>
     </div>
-    <button class="btn singbtn" id="singBtn" data-sheet="singSheet">🎤 Självtest</button>
-    <button class="fbtn" type="button" data-sheet="fbSheet">Feedback</button>
+    <div class="btmrow"><button class="btn singbtn" id="singBtn" data-sheet="singSheet">🎤 Självtest</button>
+    <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
   </div>
 </div>
 
