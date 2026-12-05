@@ -288,7 +288,7 @@ details.mixer[open] summary::after{content:"–"}
   <div id="singIntro">
     <p><b>Använd hörlurar.</b> Annars hör mikrofonen ljudet från högtalaren och testet blir fel.</p>
     <p class="hint" id="singWho"></p>
-    <p class="hint">Efter en inräkning spelas stycket och du sjunger din stämma. Mikrofonen startas när du trycker. Du ser bara procent efteråt.</p>
+    <p class="hint">Mikrofonen startar när du trycker. Tryck sedan play när du är redo, så räknar appen in och du sjunger din stämma.</p>
     <div class="row"><button class="btn primary" id="singGo">Jag har hörlurar, starta</button></div>
     <p class="hint" id="singErr"></p>
   </div>
@@ -1877,6 +1877,7 @@ function yin(buf, sr){
   const den = a - 2*b + c2, shift = den ? 0.5*(a - c2)/den : 0;
   return { f: sr/(tau+shift), c: 1-b, rms };
 }
+const TOL = 80, TTOL = 280;
 const hz2midi = f => 69 + 12*Math.log2(f/440);
 const foldCents = (mf, m) => (((mf - m + 6) % 12 + 12) % 12 - 6) * 100;
 async function micOn(){
@@ -1908,17 +1909,20 @@ async function startSing(){
   if (S.playing) pause();
   const ok = await micOn();
   if (!ok){ $('#singErr').textContent = 'Mikrofonen kunde inte startas. Tillåt mikrofon för sidan i webbläsaren och försök igen.'; return; }
-  SING.track = id; SING.frames = []; SING.running = true; SING.res = null;
-  closeSheets();
-  const [a] = range(); S.set.loop = S.set.loop; S._pass = 0;
-  play(a, true);
-  SING.startBeat = a; SING.lastB = a; SING.endBeat = a;
-  $('#singBar').hidden = false; $('#singTxt').textContent = 'Sjung nu';
+  SING.track = id; SING.frames = []; SING.running = false; SING.armed = true; SING.res = null;
   SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
-  $('#liveWrap').hidden = false; requestAnimationFrame(liveLoop);
+  closeSheets();
+  S.position = range()[0]; S._pass = 0; showPosition(true);
+  $('#singBar').hidden = false; $('#singTxt').textContent = 'Tryck play när du är redo';
+  $('#liveWrap').hidden = false; SING.lastB = S.position; requestAnimationFrame(liveLoop);
+}
+function beginRec(){
+  SING.armed = false; SING.running = true; SING.frames = [];
+  SING.startBeat = anchorBeat; SING.lastB = anchorBeat; SING.endBeat = anchorBeat;
+  $('#singTxt').textContent = 'Sjung nu';
   clearInterval(SING.timer);
   SING.timer = setInterval(() => {
-    if (!SING.running) return;
+    if (!SING.running || !SING.an) return;
     const fr = micFrame();
     $('#singDot').style.transform = 'scale(' + (1 + Math.min(1.2, fr.rms*12)) + ')';
     const waiting = ac.currentTime < anchorTime - 0.02 && !prevAnchor;
@@ -1928,7 +1932,8 @@ async function startSing(){
     SING.lastB = b; SING.endBeat = b; fr.b = b; SING.frames.push(fr);
   }, 25);
 }
-function liveLoop(){ if (!SING.running) return; drawLive(); requestAnimationFrame(liveLoop); }
+{ const _play = play; play = function(from, countIn){ _play(from, countIn); if (SING.armed && S.playing) beginRec(); }; }
+function liveLoop(){ if (!SING.running && !SING.armed) return; drawLive(); requestAnimationFrame(liveLoop); }
 function drawLive(){
   const cv = $('#liveCv'), wr = $('#liveWrap'); if (!cv || wr.hidden) return;
   const dpr = window.devicePixelRatio || 1, W = wr.clientWidth, H = wr.clientHeight;
@@ -1947,12 +1952,13 @@ function drawLive(){
     let n = tn.find(e => f.b >= e.start - 0.2 && f.b < e.start + e.dur);
     if (!n) continue;
     const ce = foldCents(f.m, n.midi);
-    g.fillStyle = Math.abs(ce) <= 50 ? '#1fb85a' : '#e5484d';
+    g.fillStyle = Math.abs(ce) <= TOL ? '#1fb85a' : '#e5484d';
     g.beginPath(); g.arc(X(f.b), Y(n.midi + Math.max(-4, Math.min(4, ce/100))), 3, 0, 7); g.fill();
   }
 }
 function finishSing(){
   if (!SING.running) return;
+  SING.armed = false;
   SING.running = false; clearInterval(SING.timer); SING.timer = null;
   if (S.playing) pause();
   $('#singBar').hidden = true; $('#liveWrap').hidden = true;
@@ -1968,10 +1974,10 @@ function scoreSing(){
   const rows = [];
   notes.forEach((n, i) => {
     const prev = notes[i-1];
-    const s0 = n.start + Math.min(0.35, n.dur*0.3), s1 = n.start + n.dur - 0.1;
+    const s0 = n.start + Math.min(0.5, n.dur*0.4), s1 = n.start + n.dur - 0.15;
     let tot = 0, ok = 0; const cs = [];
     for (const f of fr){ if (f.b < s0 || f.b > s1) continue; tot++;
-      if (f.m != null && f.c > 0.6){ const ce = foldCents(f.m, n.midi); cs.push(ce); if (Math.abs(ce) <= 50) ok++; } }
+      if (f.m != null && f.c > 0.6){ const ce = foldCents(f.m, n.midi); cs.push(ce); if (Math.abs(ce) <= TOL) ok++; } }
     const med = cs.length ? cs.slice().sort((x,y)=>x-y)[cs.length>>1] : null;
     // onset: first run of 3 matching frames near the note start
     let onset = null;
@@ -1990,7 +1996,7 @@ function scoreSing(){
   const ons = rows.filter(r => r.onset != null).map(r => r.onset).sort((x,y)=>x-y);
   const off = ons.length ? ons[ons.length>>1] : 0;
   const tn = rows.filter(r => !r.legato);
-  rows.forEach(r => { r.terr = r.onset == null ? null : r.onset - off; r.tOK = r.legato ? null : (r.terr != null && Math.abs(r.terr) <= 150); });
+  rows.forEach(r => { r.terr = r.onset == null ? null : r.onset - off; r.tOK = r.legato ? null : (r.terr != null && Math.abs(r.terr) <= TTOL); });
   const tOK = tn.filter(r => r.tOK).length;
   return { rows, tone: tot ? Math.round(100*ok/tot) : 0, time: tn.length ? Math.round(100*tOK/tn.length) : 0, off, nNotes: rows.length };
 }
@@ -2053,7 +2059,7 @@ function drawCurve(){
     if (f.m == null || f.c < 0.6) continue;
     let n = r.rows.find(x => f.b >= x.n.start - 0.2 && f.b < x.n.start + x.n.dur) || r.rows.slice().sort((p, q) => Math.abs(p.n.start - f.b) - Math.abs(q.n.start - f.b))[0];
     const ce = foldCents(f.m, n.n.midi);
-    g.fillStyle = Math.abs(ce) <= 50 ? '#1fb85a' : '#e5484d';
+    g.fillStyle = Math.abs(ce) <= TOL ? '#1fb85a' : '#e5484d';
     g.beginPath(); g.arc(X(f.b), Y(n.n.midi + Math.max(-4, Math.min(4, ce / 100))), 2.2, 0, 7); g.fill();
   }
 }
@@ -2094,8 +2100,8 @@ async function drillMic(){
     if (fr.m == null || fr.c < 0.6){ return; }
     const ce = foldCents(fr.m, x.midi), cl = Math.max(-100, Math.min(100, ce));
     $('#drMark').style.left = (50 + cl/2.67) + '%';
-    $('#drCents').textContent = Math.abs(ce) <= 50 ? 'Rätt' : (ce > 0 ? 'För högt' : 'För lågt') + ' ' + Math.round(Math.abs(ce)) + ' c';
-    $('#drCents').style.color = Math.abs(ce) <= 50 ? '#1a9d4b' : '#d33';
+    $('#drCents').textContent = Math.abs(ce) <= TOL ? 'Rätt' : (ce > 0 ? 'För högt' : 'För lågt') + ' ' + Math.round(Math.abs(ce)) + ' c';
+    $('#drCents').style.color = Math.abs(ce) <= TOL ? '#1a9d4b' : '#d33';
   }, 40);
 }
 $('#singBtn').addEventListener('click', () => {
@@ -2104,7 +2110,7 @@ $('#singBtn').addEventListener('click', () => {
   $('#singWho').textContent = t ? 'Stämma som testas: ' + dn(t.name) : 'Välj en stämma först.';
 });
 $('#singGo').onclick = startSing;
-$('#singStop').onclick = finishSing;
+$('#singStop').onclick = () => { if (SING.running) finishSing(); else { SING.armed = false; micOff(); $('#singBar').hidden = true; $('#liveWrap').hidden = true; } };
 $('#singAgain').onclick = startSing;
 $('#singDet').onclick = singDetails;
 $('#singDrill').onclick = startDrill;
@@ -2118,7 +2124,7 @@ $('#singLoop').onclick = () => {
   saveSong(); renderTransport(); closeSheets(); S.position = range()[0]; showPosition();
   toast(`Slinga takt ${S.set.loopFrom}–${S.set.loopTo}. Tryck play.`);
 };
-{ const _cs = closeSheets; closeSheets = function(){ _cs(); if (!SING.running) micOff(); }; }
+{ const _cs = closeSheets; closeSheets = function(){ _cs(); if (!SING.running && !SING.armed) micOff(); }; }
 
 
 (async function init(){
