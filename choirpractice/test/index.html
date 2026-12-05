@@ -278,7 +278,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v90 · 2026-12-05 12:35</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v91 · 2026-12-05 13:15</p>
   </div>
 </div>
 
@@ -426,7 +426,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v90 · 2026-12-05 12:35</p>
+  <p class="hint">Norsesundskören · stämövning · test v91 · 2026-12-05 13:15</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1461,7 +1461,7 @@ document.querySelector('.fbtn').addEventListener('click', () => {
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v90 · 2026-12-05 12:35\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v91 · 2026-12-05 13:15\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -2013,7 +2013,7 @@ function scoreSing(){
   const rows = [];
   notes.forEach((n, i) => {
     const prev = notes[i-1];
-    const s0 = n.start + Math.min(0.5, n.dur*0.4), s1 = n.start + n.dur - 0.15;
+    const s0 = n.start + Math.min(0.6 * bpm / 60, n.dur * 0.5), s1 = n.start + n.dur - 0.15;
     let tot = 0, ok = 0; const cs = [];
     for (const f of fr){ if (f.b < s0 || f.b > s1 || f.br) continue; tot++;
       if (f.ms != null){ const ce = foldCents(f.ms, n.midi); cs.push(ce); if (Math.abs(ce) <= TOL) ok++; } }
