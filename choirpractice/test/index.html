@@ -1972,14 +1972,15 @@ function showSingResult(){
   else { $('#rTone').textContent = r.tone + '%'; $('#rTime').textContent = r.time + '%'; }
 }
 function singDetails(){
-  const box = $('#detBox'); box.hidden = !box.hidden; if (!box.hidden) singTab(SING.tab || 'ton');
+  const box = $('#detBox'); box.hidden = !box.hidden; if (!box.hidden) singTab(SING.tab || 'kurva');
 }
 function singTab(k){
   SING.tab = k; const r = SING.res, box = $('#detBox');
   const pc = (ok, t) => t ? Math.round(100*ok/t) : 0, cls = v => v >= 60 ? 'ok' : 'bad';
   const sg = c => (c > 0 ? '+' : '') + Math.round(c);
   let body = '';
-  if (k === 'ton'){
+  if (k === 'kurva'){ body = '<div style="overflow-x:auto;margin-top:8px"><canvas id="curve"></canvas></div><p class="hint">Grått: tonen du skulle sjunga. Grönt: du träffade. Rött: utanför. Ändra till rätt oktav räknas inte.</p>'; }
+  else if (k === 'ton'){
     const g = {};
     r.rows.forEach(x => { if (!x.tot) return; const n = noteName(x.n.midi); (g[n] ||= { n, m:x.n.midi%12, tot:0, ok:0, cs:[], cnt:0 }); const q = g[n]; q.tot += x.tot; q.ok += x.ok; q.cnt++; if (x.med != null) q.cs.push(x.med); });
     const rows = Object.values(g).sort((a,b) => a.m - b.m).map(q => { const p = pc(q.ok, q.tot), av = q.cs.length ? q.cs.reduce((s,v)=>s+v,0)/q.cs.length : null;
@@ -2001,9 +2002,30 @@ function singTab(k){
       return `<tr><td>${x.bar}.${(Math.round(x.beat*10)/10)}</td><td>${noteName(x.n.midi)}</td><td class="${cls(cl)}">${x.med == null ? 'tyst' : sg(x.med) + ' c'} (${cl}%)</td><td class="${x.tOK === false ? 'bad' : 'ok'}">${t}</td></tr>`; }).join('');
     body = `<table class="sdet"><tr><th>Takt.slag</th><th>Ton</th><th>Tonhöjd</th><th>Timing</th></tr>${rows}</table>`;
   }
-  const tabs = [['ton','Toner'],['takt','Takter'],['tid','Timing'],['not','Alla noter']].map(([id,l]) => `<button class="btn${k===id?' primary':''}" data-dt="${id}">${l}</button>`).join('');
+  const tabs = [['kurva','Kurva'],['ton','Toner'],['takt','Takter'],['tid','Timing'],['not','Alla noter']].map(([id,l]) => `<button class="btn${k===id?' primary':''}" data-dt="${id}">${l}</button>`).join('');
   box.innerHTML = `<div class="row" style="margin-top:10px">${tabs}</div>${body}`;
   box.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => singTab(b.dataset.dt));
+  if (k === 'kurva') drawCurve();
+}
+function drawCurve(){
+  const cv = $('#curve'), r = SING.res; if (!cv || !r.rows.length) return;
+  const css = getComputedStyle(document.documentElement), ppb = 26, H = 220, a = SING.startBeat, e = SING.endBeat;
+  const dpr = window.devicePixelRatio || 1, W = Math.max(300, Math.ceil((e - a) * ppb) + 20);
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const ms = r.rows.map(x => x.n.midi), lo = Math.min(...ms) - 3, hi = Math.max(...ms) + 3;
+  const X = b => 10 + (b - a) * ppb, Y = m => H - 14 - (m - lo) / (hi - lo) * (H - 28);
+  g.fillStyle = '#8a93a0'; g.globalAlpha = .55;
+  r.rows.forEach(x => g.fillRect(X(x.n.start), Y(x.n.midi) - 4, Math.max(3, x.n.dur * ppb - 2), 8));
+  g.globalAlpha = 1; g.font = '10px sans-serif'; g.fillStyle = '#8a93a0';
+  S.score.measureStarts.forEach((b, i) => { if (b >= a && b <= e){ g.fillRect(X(b), 0, 1, H); g.fillText(i + 1, X(b) + 3, 10); } });
+  for (const f of SING.frames){
+    if (f.m == null || f.c < 0.6) continue;
+    let n = r.rows.find(x => f.b >= x.n.start - 0.2 && f.b < x.n.start + x.n.dur) || r.rows.slice().sort((p, q) => Math.abs(p.n.start - f.b) - Math.abs(q.n.start - f.b))[0];
+    const ce = foldCents(f.m, n.n.midi);
+    g.fillStyle = Math.abs(ce) <= 50 ? '#1fb85a' : '#e5484d';
+    g.beginPath(); g.arc(X(f.b), Y(n.n.midi + Math.max(-4, Math.min(4, ce / 100))), 2.2, 0, 7); g.fill();
+  }
 }
 function hardNotes(){
   const g = {};
