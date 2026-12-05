@@ -278,7 +278,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v91 · 2026-12-05 13:15</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v92 · 2026-12-05 13:30</p>
   </div>
 </div>
 
@@ -426,7 +426,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v91 · 2026-12-05 13:15</p>
+  <p class="hint">Norsesundskören · stämövning · test v92 · 2026-12-05 13:30</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1454,14 +1454,14 @@ $('#playBtn').onclick = () => S.playing ? pause() : play();
 $('#resetSong').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', async () => { if (!S.song) return; try{ localStorage.removeItem('stamovning:song3:' + S.song.id); }catch(err){} await loadSong(S.song, { fresh: true }); closeSheets(); toast('Sångens inställningar är nollställda.'); });
 $('#resetAll').onclick = e => armed(e.currentTarget, 'Säker? Tryck igen', () => { try{ Object.keys(localStorage).filter(k => k.startsWith('stamovning:') && !k.startsWith('stamovning:db')).forEach(k => localStorage.removeItem(k)); }catch(err){} location.reload(); });
 $('#masterVol').value = G.vol ?? 0.6;
-document.querySelector('.fbtn').addEventListener('click', () => {
+document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () => {
   let n = ''; try{ n = localStorage.getItem('stamovning:fbname') || ''; }catch(e){}
   if (G.names[0] && G.names[0] !== 'Person 1') n = G.names[0];
   $('#fbName').value = n;
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v91 · 2026-12-05 13:15\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v92 · 2026-12-05 13:30\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
