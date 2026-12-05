@@ -374,7 +374,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v83</p>
+  <p class="hint">Norsesundskören · stämövning · lite v84</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -641,6 +641,10 @@ function buildScore(song){
   extraKeep.forEach(t => { let n = t.name, k = 2; while (used.has(n)) n = t.name + ' (' + (k++) + ')'; t.name = n; used.add(n); });
   const tracks = [...byName.values(), ...extraKeep].sort((a,b)=>(a.piano-b.piano) || (b.avg-a.avg));
   const base = parsed.reduce((a,b)=> b.measureStarts.length > a.measureStarts.length ? b : a);
+  // texter.json "splits": cut a tied note where a new syllable starts, e.g. {"s0t2":[[13,0]]} = bar 13, beat 0
+  if (song.splits) tracks.forEach(t => (song.splits[t.id] || []).forEach(([bar, beat]) => {
+    const p = (base.measureStarts[bar-1] ?? NaN) + beat; if (isNaN(p)) return;
+    const out = []; t.notes.forEach(n => { if (n.start < p - 1e-6 && n.start + n.dur > p + 1e-6){ out.push({ ...n, dur: p - n.start }, { ...n, start: p, dur: n.start + n.dur - p }); } else out.push(n); }); t.notes = out; }));
   const events = [];
   tracks.forEach(t => t.notes.forEach(n => events.push({ track:t.id, midi:n.midi, start:n.start, dur:n.dur })));
   events.sort((a,b)=>a.start-b.start);
@@ -1403,7 +1407,7 @@ document.querySelector('.fbtn').addEventListener('click', () => {
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v83\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v84\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1809,7 +1813,7 @@ $('#xIn').onclick = () => {
   await DB.open();
   S.songs = (await DB.all()).sort((a, b) => a.added - b.added);
   try{ const r = await fetch('library/library.json'); if (r.ok) S.builtins = await r.json(); }catch(e){}
-  try{ const r = await fetch('library/texter.json?v=' + Date.now()); if (r.ok){ const tx = await r.json(); [DEMO, ...S.builtins].forEach(s => { const x = tx[s.id]; if (!x) return; if (x.lyrics) s.lyrics = x.lyrics; if (x.lyrT) s.lyrT = x.lyrT; if (x.text) s.text = x.text; }); } }catch(e){}
+  try{ const r = await fetch('library/texter.json?v=' + Date.now()); if (r.ok){ const tx = await r.json(); [DEMO, ...S.builtins].forEach(s => { const x = tx[s.id]; if (!x) return; if (x.lyrics) s.lyrics = x.lyrics; if (x.lyrT) s.lyrT = x.lyrT; if (x.splits) s.splits = x.splits; if (x.text) s.text = x.text; }); } }catch(e){}
   const last = [...S.builtins, ...S.songs].find(s => s.id === G.last);
   await loadSong(last || DEMO);
   initCaps();
