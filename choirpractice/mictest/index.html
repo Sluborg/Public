@@ -12,11 +12,11 @@ button.p{background:var(--acc);color:#fff;border-color:transparent;font-weight:6
 .big{font-size:44px;font-weight:700;text-align:center;margin:6px 0}.step{background:var(--card);border-radius:14px;padding:12px 14px;margin:10px 0}
 pre{white-space:pre-wrap;background:var(--card);border-radius:12px;padding:12px;font-size:13px;overflow:auto;border:1px solid #8a93a033}
 </style></head><body>
-<h1>Mic-test <small style="font-size:13px;color:var(--mut);font-weight:400">v5 · 2026-12-05 12:50</small></h1>
+<h1>Mic-test <small style="font-size:13px;color:var(--mut);font-weight:400">v6 · 2026-12-05 13:05</small></h1>
 <p class="mut">Tar upp vad mikrofonen hör och ger dig en text att kopiera. Ha hörlurar på först. Du behöver inte kunna tonernas namn, appen säger bara för högt eller lågt. Ta sedan av dem och kör en gång till om du vill se om mikrofonen hör högtalaren.</p>
 <button class="p" id="go">1. Grundtest (tyst, högtalare, en ton)</button>
 <button class="p" id="t3">2. Tre toner: sjung efter (✓ rätt, ↑ högre, ↓ lägre)</button>
-<button class="p" id="scale">3. Tonserie: lyssna, sjung sedan med</button>
+<button class="p" id="scale">3. Tonserie (5 toner): lyssna, sjung med</button>
 <button class="p" id="free">4. Sjung fritt i 20 s (t.ex. nationalsången)</button>
 <div class="step"><div class="mut" id="stepTxt">Redo</div><div class="big" id="note">–</div><div class="meter"><i id="lvl"></i></div><div class="mut" id="live"></div></div>
 <pre id="out" hidden></pre>
@@ -41,10 +41,13 @@ function yin(buf, sr){
 function goertzel(buf, f, sr){ const c = 2*Math.cos(2*Math.PI*f/sr); let s1=0,s2=0; for (let i=0;i<buf.length;i++){ const s0 = buf[i]+c*s1-s2; s2=s1; s1=s0; } return Math.sqrt(s1*s1+s2*s2-c*s1*s2)/buf.length; }
 const db = v => v > 0 ? (20*Math.log10(v)).toFixed(1) : '-inf';
 const med = a => { if (!a.length) return null; const s = a.slice().sort((x,y)=>x-y); return s[s.length>>1]; };
-const DONE = {}; function markDone(id){ const b = $(id); b.classList.add('done'); if (!b.textContent.startsWith('✓')) b.textContent = '✓ ' + b.textContent; }
-const LOG = []; window.lastMed = null;
+const ST = (()=>{ try{ return JSON.parse(localStorage.getItem('mictest') || '{}'); }catch(e){ return {}; } })(); ST.done = ST.done || [];
+const saveST = () => { try{ localStorage.setItem('mictest', JSON.stringify(ST)); }catch(e){} };
+function markDone(id){ const b = $(id); b.classList.add('done'); if (!b.textContent.startsWith('✓')) b.textContent = '✓ ' + b.textContent; if (!ST.done.includes(id)){ ST.done.push(id); saveST(); } }
+const doneMsg = () => ['#go','#t3','#scale','#free'].every(i => ST.done.includes(i)) ? 'Alla fyra tester klara. Tryck Kopiera alla resultat och skicka.' : 'Klart ✓. Kör nästa test om du vill, kopiera när du kört de du vill ha med.';
+const LOG = []; window.lastMed = ST.lastMed ?? null; setTimeout(() => ST.done.forEach(markDone), 0);
 function render(){ $('#out').textContent = LOG.join('\n\n----\n\n'); $('#out').hidden = !LOG.length; $('#copy').hidden = !LOG.length; $('#clr').hidden = !LOG.length; }
-$('#clr').onclick = () => { LOG.length = 0; render(); };
+$('#clr').onclick = () => { LOG.length = 0; render(); ST.done = []; saveST(); document.querySelectorAll('button.done').forEach(b => { b.classList.remove('done'); b.textContent = b.textContent.replace('✓ ', ''); }); };
 $('#go').onclick = async () => {
   $('#go').disabled = true;
   const R = [], add = t => R.push(t), step = t => $('#stepTxt').textContent = t;
@@ -79,14 +82,14 @@ $('#go').onclick = async () => {
   while (performance.now() - T0 < 6000){ await sleep(25); const r = grab(); r.m = r.f ? 69+12*Math.log2(r.f/440) : null; fr.push(r); show(r); }
   const v = fr.filter(f => f.m != null && f.c > 0.6), md = med(v.map(f=>f.m));
   add('Sång: ' + fr.length + ' mätningar, ' + v.length + ' med säker ton (' + Math.round(100*v.length/fr.length) + '%)');
-  if (md != null){ window.lastMed = md;
+  if (md != null){ window.lastMed = md; ST.lastMed = md; saveST();
     const dev = v.map(f => (f.m - md)*100), sd = Math.sqrt(dev.reduce((a,b)=>a+b*b,0)/dev.length), jumps = v.filter(f => Math.abs(f.m - md) > 5).length;
     add('Mediantonhöjd: ' + nm(md) + ' (' + (440*Math.pow(2,(md-69)/12)).toFixed(1) + ' Hz), spridning ' + sd.toFixed(0) + ' cent, hopp över 5 halvtoner: ' + jumps);
     add('Nivå sång: snitt ' + db(v.reduce((a,f)=>a+f.rms,0)/v.length) + ' dBFS, max ' + db(Math.max(...fr.map(f=>f.rms))) + ' dBFS, snittsäkerhet ' + (v.reduce((a,f)=>a+f.c,0)/v.length).toFixed(2));
     const h = {}; v.forEach(f => { const k = nm(f.m); h[k] = (h[k]||0)+1; }); add('Toner som hördes: ' + Object.entries(h).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,c])=>k+' '+Math.round(100*c/v.length)+'%').join(', '));
   } else add('Ingen tydlig ton hördes.');
   stream.getTracks().forEach(t => t.stop()); finish();
-  function finish(){ if (R.some(x=>x.startsWith('Sång:'))) markDone('#go'); LOG.push(R.join('\n')); render(); $('#go').disabled = false; step('Klart. Tryck Kopiera alla resultat.'); $('#note').textContent = '✓'; }
+  function finish(){ if (R.some(x=>x.startsWith('Sång:'))) markDone('#go'); LOG.push(R.join('\n')); render(); $('#go').disabled = false; step(doneMsg()); $('#note').textContent = '✓'; }
 };
 $('#copy').onclick = async () => { const t = $('#out').textContent; try{ await navigator.clipboard.writeText(t); $('#copy').textContent = 'Kopierat!'; }catch(e){ const r = document.createRange(); r.selectNodeContents($('#out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('copy'); $('#copy').textContent = 'Kopierat (eller markerat)'; } setTimeout(()=>$('#copy').textContent='Kopiera alla resultat', 2500); };
 
@@ -117,7 +120,7 @@ $('#t3').onclick = async () => {
     R.push('Ton ' + (k+1) + ' (' + nm(tg) + '): hördes ' + v.length + '/' + fr.length + ', median ' + (md == null ? '-' : (md>0?'+':'') + Math.round(md) + ' cent') + ', spridning ' + (sd == null ? '-' : Math.round(sd)) + ' cent, inom ±50: ' + pct(cs, c => Math.abs(c) <= 50) + '%, ±80: ' + pct(cs, c => Math.abs(c) <= 80) + '%, ±100: ' + pct(cs, c => Math.abs(c) <= 100) + '%, första träff efter ' + (hit == null ? 'aldrig' : hit + ' ms'));
     await sleep(300);
   }
-  S.end(); markDone('#t3'); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = 'Klart. Kopiera alla resultat.'; $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
+  S.end(); markDone('#t3'); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = doneMsg(); $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
 };
 $('#free').onclick = async () => {
   const btns = ['#go','#t3','#scale','#free'].map(x=>$(x)); btns.forEach(b=>b.disabled = true);
@@ -142,29 +145,29 @@ $('#free').onclick = async () => {
     R.push('Första tonerna (namn:ms): ' + segs.slice(0,30).map(sg => nm(sg.sum/sg.n) + ':' + Math.round(sg.t1-sg.t0)).join(' '));
     const jumps = []; for (let i=1;i<segs.length;i++) jumps.push(Math.round(segs[i].sum/segs[i].n - segs[i-1].sum/segs[i-1].n)); R.push('Steg mellan toner (halvtoner): ' + jumps.slice(0,30).join(' '));
   }
-  markDone('#free'); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = 'Klart. Kopiera alla resultat.'; $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
+  markDone('#free'); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = doneMsg(); $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
 };
 
 $('#scale').onclick = async () => {
   const btns = ['#go','#t3','#scale','#free'].map(x=>$(x)); btns.forEach(b=>b.disabled = true);
   const R = ['Tonserie ' + new Date().toISOString(), 'Enhet: ' + navigator.userAgent];
   let S; try{ S = await session(); }catch(e){ R.push('MIKROFON FEL: ' + e.name); LOG.push(R.join('\n')); render(); btns.forEach(b=>b.disabled=false); return; }
-  const base = Math.round(window.lastMed ?? 52), deg = [0,2,4,5,7,5,4,2,0], tg = deg.map(d => base + d), STEP = 0.85;
+  const base = Math.round(window.lastMed ?? 52), deg = [0,2,4,2,0], tg = deg.map(d => base + d), STEP = 1.4;
   R.push('Serie (halvtoner över start): ' + deg.join(' ') + ', start ' + nm(base) + (window.lastMed != null ? ' (utifrån din ton)' : ' (standard)'));
   $('#stepTxt').textContent = 'Lyssna på tonserien först'; $('#note').textContent = '♪'; await sleep(600);
   tg.forEach((m, i) => playTone(S.ac, m, STEP - 0.05, 0.35, i * STEP)); await sleep(tg.length * STEP * 1000 + 900);
-  $('#stepTxt').textContent = 'Nu igen: sjung med. Start om 2...'; await sleep(1000);
-  $('#stepTxt').textContent = 'Sjung med!'; const T0 = performance.now(), fr = [];
+  for (let c = 1; c <= 3; c++){ $('#stepTxt').textContent = 'Nu sjunger du med. ' + c + '...'; $('#note').textContent = c; playTone(S.ac, 84, 0.1, 0.25); await sleep(700); }
+  $('#stepTxt').textContent = 'Sjung med!'; $('#note').textContent = '♪'; const T0 = performance.now(), fr = [];
   tg.forEach((m, i) => playTone(S.ac, m, STEP - 0.05, 0.16, i * STEP));
   const total = tg.length * STEP * 1000;
   while (performance.now() - T0 < total){ await sleep(25); const el = performance.now() - T0, k = Math.min(tg.length - 1, Math.floor(el / (STEP*1000))); const r = S.grab(); r.k = k; r.ph = el - k * STEP * 1000; S.show(r, tg[k]); fr.push(r); }
   S.end();
-  const per = tg.map((m, k) => { const v = fr.filter(f => f.k === k && f.ph > 250 && f.m != null && f.c > 0.6); const cs = v.map(f => fold(f.m, m)); return { k, n: v.length, med: cs.length ? cs.slice().sort((a,b)=>a-b)[cs.length>>1] : null, cs }; });
+  const per = tg.map((m, k) => { const v = fr.filter(f => f.k === k && f.ph > 600 && f.m != null && f.c > 0.6); const cs = v.map(f => fold(f.m, m)); return { k, n: v.length, med: cs.length ? cs.slice().sort((a,b)=>a-b)[cs.length>>1] : null, cs }; });
   const meds = per.filter(p => p.med != null).map(p => p.med).sort((a,b)=>a-b), off = meds.length ? meds[meds.length>>1] : 0;
   per.forEach(p => R.push('Steg ' + (p.k+1) + ' (' + nm(tg[p.k]) + '): hördes ' + p.n + ', avvikelse ' + (p.med == null ? '-' : (p.med>0?'+':'') + Math.round(p.med) + ' cent') + ', mot din egen mitt ' + (p.med == null ? '-' : Math.round(p.med - off) + ' cent') + ', inom ±50 ' + pct(p.cs, c => Math.abs(c) <= 50) + '%'));
   const all = per.flatMap(p => p.cs);
   R.push('Hela serien: tonhöjd inom ±50: ' + pct(all, c => Math.abs(c) <= 50) + '%, ±80: ' + pct(all, c => Math.abs(c) <= 80) + '%. Dina steg mot din egen mitt (${off}) inom ±50: ' + pct(per.flatMap(p => p.cs.map(c => c - off)), c => Math.abs(c) <= 50) + '%. Egen mitt ' + Math.round(off) + ' cent (plus = för högt genomgående).');
   R[R.length-1] = R[R.length-1].replace('(${off}) ','');
-  markDone('#scale'); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = 'Klart. Kopiera alla resultat.'; $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
+  markDone('#scale'); LOG.push(R.join('\n')); render(); $('#stepTxt').textContent = doneMsg(); $('#note').textContent = '✓'; btns.forEach(b=>b.disabled=false);
 };
 </script></body></html>
