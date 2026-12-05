@@ -307,7 +307,7 @@ details.mixer[open] summary::after{content:"–"}
   </div>
 </section>
 <div class="livewrap" id="liveWrap" hidden><canvas id="liveCv"></canvas></div>
-<div class="singbar" id="singBar" hidden><i id="singDot"></i><span id="singTxt">Sjung nu</span><button id="singStop">Klar</button></div>
+<div class="singbar" id="singBar" hidden><i id="singDot"></i><span id="singTxt">Sjung nu</span><button id="singStop">Avbryt</button></div>
 
 
 <section class="sheetx" id="lib" hidden aria-label="Sånger">
@@ -1914,13 +1914,13 @@ async function startSing(){
   SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
   closeSheets();
   S.position = range()[0]; S._pass = 0; showPosition(true);
-  $('#singBar').hidden = false; $('#singTxt').textContent = 'Tryck play';
+  $('#singBar').hidden = false; $('#singTxt').textContent = 'Tryck play'; $('#singStop').textContent = 'Avbryt';
   $('#liveWrap').hidden = false; SING.lastB = S.position; requestAnimationFrame(liveLoop);
 }
 function beginRec(){
   SING.armed = false; SING.running = true; SING.frames = [];
   SING.startBeat = anchorBeat; SING.lastB = anchorBeat; SING.endBeat = anchorBeat;
-  $('#singTxt').textContent = 'Sjung nu';
+  $('#singTxt').textContent = 'Sjung nu'; $('#singStop').textContent = 'Avsluta';
   clearInterval(SING.timer);
   SING.timer = setInterval(() => {
     if (!SING.running || !SING.an) return;
