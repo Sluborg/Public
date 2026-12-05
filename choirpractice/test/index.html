@@ -144,6 +144,9 @@ input.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:
 input.sw:checked{background:var(--accent)} input.sw:checked::after{left:21px}
 .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
 .singbtn{width:100%;margin-top:8px}
+.livewrap{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top,0px));z-index:59;width:calc(100% - 20px);max-width:600px;height:170px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25);overflow:hidden}
+.livewrap[hidden]{display:none}
+.livewrap canvas{width:100%;height:100%;display:block}
 .singbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:10px;background:var(--fg);color:var(--bg);padding:8px 10px 8px 14px;border-radius:999px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.3)}
 .singbar[hidden]{display:none}
 .singbar i{width:12px;height:12px;border-radius:50%;background:#e5484d;transition:transform .08s}
@@ -304,6 +307,7 @@ details.mixer[open] summary::after{content:"–"}
     <div class="row"><button class="btn" id="drPlay">Spela tonen</button><button class="btn" id="drNext">Nästa ton</button><button class="btn" id="drBack">Tillbaka</button></div>
   </div>
 </section>
+<div class="livewrap" id="liveWrap" hidden><canvas id="liveCv"></canvas></div>
 <div class="singbar" id="singBar" hidden><i id="singDot"></i><span id="singTxt">Sjung nu</span><button id="singStop">Klar</button></div>
 
 
@@ -1909,6 +1913,8 @@ async function startSing(){
   play(a, true);
   SING.startBeat = a; SING.lastB = a; SING.endBeat = a;
   $('#singBar').hidden = false; $('#singTxt').textContent = 'Sjung nu';
+  SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
+  $('#liveWrap').hidden = false; requestAnimationFrame(liveLoop);
   clearInterval(SING.timer);
   SING.timer = setInterval(() => {
     if (!SING.running) return;
@@ -1921,11 +1927,34 @@ async function startSing(){
     SING.lastB = b; SING.endBeat = b; fr.b = b; SING.frames.push(fr);
   }, 25);
 }
+function liveLoop(){ if (!SING.running) return; drawLive(); requestAnimationFrame(liveLoop); }
+function drawLive(){
+  const cv = $('#liveCv'), wr = $('#liveWrap'); if (!cv || wr.hidden) return;
+  const dpr = window.devicePixelRatio || 1, W = wr.clientWidth, H = wr.clientHeight;
+  if (cv.width !== Math.round(W*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const tn = SING.tn; if (!tn || !tn.length) return;
+  const now = S.playing ? beatNow() : SING.lastB, b0 = now - 2, span = 8, nowX = W * 2 / span;
+  const ms = tn.map(e => e.midi), lo = Math.min(...ms) - 3, hi = Math.max(...ms) + 3;
+  const X = b => (b - b0) / span * W, Y = m => H - 12 - (m - lo) / (hi - lo) * (H - 24);
+  g.fillStyle = '#8a93a0';
+  for (const e of tn){ if (e.start + e.dur < b0 || e.start > b0 + span) continue; g.globalAlpha = e.start <= now && now < e.start + e.dur ? 0.95 : 0.5; g.fillRect(X(e.start), Y(e.midi) - 6, Math.max(3, e.dur / span * W - 2), 12); }
+  g.globalAlpha = 1; g.fillStyle = '#e5484d'; g.fillRect(nowX, 0, 2, H);
+  const fr = SING.frames;
+  for (let i = fr.length - 1; i >= 0; i--){
+    const f = fr[i]; if (f.b < b0) break; if (f.m == null || f.c < 0.6) continue;
+    let n = tn.find(e => f.b >= e.start - 0.2 && f.b < e.start + e.dur);
+    if (!n) continue;
+    const ce = foldCents(f.m, n.midi);
+    g.fillStyle = Math.abs(ce) <= 50 ? '#1fb85a' : '#e5484d';
+    g.beginPath(); g.arc(X(f.b), Y(n.midi + Math.max(-4, Math.min(4, ce/100))), 3, 0, 7); g.fill();
+  }
+}
 function finishSing(){
   if (!SING.running) return;
   SING.running = false; clearInterval(SING.timer); SING.timer = null;
   if (S.playing) pause();
-  $('#singBar').hidden = true;
+  $('#singBar').hidden = true; $('#liveWrap').hidden = true;
   micOff();
   SING.res = scoreSing();
   showSingResult();
