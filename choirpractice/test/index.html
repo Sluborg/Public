@@ -145,6 +145,9 @@ input.sw:checked{background:var(--accent)} input.sw:checked::after{left:21px}
 .hint{font-size:13px;color:var(--muted);margin:8px 0 0}
 .btmrow{display:flex;gap:8px;margin-top:8px}
 .btmrow .btn{flex:1;margin-top:0}
+.singbar,.livewrap{display:none!important}
+.rec{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e5484d;margin-right:8px;vertical-align:-1px;transform:scale(var(--lv,1));animation:recblink 1.1s ease-in-out infinite}
+@keyframes recblink{50%{opacity:.35}}
 .singbtn{margin-top:8px}
 .livewrap{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top,0px));z-index:59;width:calc(100% - 20px);max-width:600px;height:170px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25);overflow:hidden}
 .livewrap[hidden]{display:none}
@@ -278,7 +281,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v92 · 2026-12-05 13:30</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v93 · 2026-12-05 13:50</p>
   </div>
 </div>
 
@@ -426,7 +429,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v92 · 2026-12-05 13:30</p>
+  <p class="hint">Norsesundskören · stämövning · test v93 · 2026-12-05 13:50</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1164,6 +1167,20 @@ function drawLane(beat){
     const cur = t.notes.find(n => beat >= n.start - 1e-6 && beat < n.start + n.dur) || t.notes.find(n => n.start >= beat);
     now.push({ si, name: cur ? noteName(cur.midi) : '–' });
   });
+  // self-test: the singer's own pitch drawn as a thick line in the lane
+  if (typeof SING !== 'undefined' && SING.running && SING.tn && SING.frames.length){
+    const fr = SING.frames, tn = SING.tn, pts = [];
+    for (let i = fr.length - 1; i >= 0; i--){
+      const f = fr[i]; if (X(f.b) < -20) break;
+      const n = tn.find(e => f.b >= e.start - 0.2 && f.b < e.start + e.dur); if (!n || f.m == null || f.c < 0.6){ pts.push(null); continue; }
+      const win = []; for (let k = Math.max(0, i - 4); k <= i; k++){ const q = fr[k]; if (q.m != null && q.c > 0.6) win.push(foldCents(q.m, n.midi)); }
+      if (win.length < 3){ pts.push(null); continue; }
+      win.sort((a, b) => a - b); const ce = win[win.length >> 1];
+      pts.push({ x: X(f.b), y: Y(n.midi + Math.max(-4, Math.min(4, ce / 100))), ok: Math.abs(ce) <= TOL });
+    }
+    pts.reverse(); g.lineWidth = 7; g.lineCap = 'round';
+    for (let k = 1; k < pts.length; k++){ const a = pts[k-1], b = pts[k]; if (!a || !b || b.x - a.x > 30) continue; g.strokeStyle = b.ok ? '#1fb85a' : '#e5484d'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
+  }
   // lyrics (one verse) under the bars, each syllable on the start of the singer's note, left-aligned.
   // A syllable held over several notes is written out: "Ooh…", "…ooh…", "…ooh".
   if (ly){
@@ -1461,7 +1478,7 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v92 · 2026-12-05 13:30\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v93 · 2026-12-05 13:50\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1937,18 +1954,18 @@ async function startSing(){
   SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
   closeSheets();
   S.position = range()[0]; S._pass = 0; showPosition(true);
-  $('#singBar').hidden = false; $('#singTxt').textContent = SING.leak ? 'Mikrofonen hör högtalaren. Sätt på hörlurar, tryck play' : 'Tryck play'; $('#singStop').textContent = 'Avbryt';
+  if (SING.leak) toast('Mikrofonen hör högtalaren. Sätt på hörlurar.'); $('#singBar').hidden = false; $('#singTxt').textContent = SING.leak ? 'Mikrofonen hör högtalaren. Sätt på hörlurar, tryck play' : 'Tryck play'; $('#singStop').textContent = 'Avbryt';
   $('#liveWrap').hidden = G.liveOn === false; SING.lastB = S.position; requestAnimationFrame(liveLoop);
 }
 function beginRec(){
   SING.armed = false; SING.running = true; SING.frames = [];
   SING.startBeat = anchorBeat; SING.lastB = anchorBeat; SING.endBeat = anchorBeat;
-  $('#singTxt').textContent = 'Sjung nu'; $('#singStop').textContent = 'Avsluta';
+  singBtnState(true, 'Spelar in, tryck för att stänga av');
   clearInterval(SING.timer);
   SING.timer = setInterval(() => {
     if (!SING.running || !SING.an) return;
     const fr = micFrame();
-    $('#singDot').style.transform = 'scale(' + (1 + Math.min(1.2, fr.rms*12)) + ')';
+    $('#singBtn').style.setProperty('--lv', 1 + Math.min(0.6, fr.rms*6));
     const waiting = ac.currentTime < anchorTime - 0.02 && !prevAnchor;
     const b = S.playing ? beatNow() : SING.lastB;
     if (!S.playing || (S._pass||0) > 0 || b < SING.lastB - 0.5){ finishSing(); return; }
@@ -1957,7 +1974,7 @@ function beginRec(){
   }, 25);
 }
 { const _play = play; play = function(from, countIn){ _play(from, countIn); if (SING.armed && S.playing) beginRec(); }; }
-function liveLoop(){ if (!SING.running && !SING.armed) return; drawLive(); requestAnimationFrame(liveLoop); }
+function liveLoop(){}
 function drawLive(){
   const cv = $('#liveCv'), wr = $('#liveWrap'); if (!cv || wr.hidden) return;
   const dpr = window.devicePixelRatio || 1, W = wr.clientWidth, H = wr.clientHeight;
@@ -2148,7 +2165,7 @@ function singCancel(){
   if (S.playing) pause();
   micOff(); $('#singBar').hidden = true; $('#liveWrap').hidden = true; singBtnState(false);
 }
-function singBtnState(on){ const b = $('#singBtn'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+function singBtnState(on, txt){ const b = $('#singBtn'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.innerHTML = on ? '<i class="rec"></i>' + (txt || 'Självtest, tryck play') : '🎤 Självtest'; }
 $('#singBtn').addEventListener('click', () => { if (SING.armed || SING.running) singCancel(); else startSing(); });
 $('#singGo').onclick = startSing;
 $('#singStop').onclick = () => { if (SING.running) finishSing(); else singCancel(); };
