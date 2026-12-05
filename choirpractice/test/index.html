@@ -423,7 +423,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · lite v84 självtest-test</p>
+  <p class="hint">Norsesundskören · stämövning · lite v85 självtest-test</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1053,9 +1053,10 @@ function followEl(el, box, force){
   }
   if (G.layout === 'row'){
     const x = r.left - br.left;
-    if (force || x < br.width * 0.08 || x > br.width * 0.6)
-      box.scrollTo({ left: Math.max(0, box.scrollLeft + x - br.width * 0.25), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    if (r.top < viewTop || r.top + h > viewBottom) box.scrollTo({ top: Math.max(0, box.scrollTop + (r.top - br.top) - 24) });
+    const o = { behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' };
+    if (force || x < br.width * 0.08 || x > br.width * 0.6) o.left = Math.max(0, box.scrollLeft + x - br.width * 0.25);
+    if (r.top < viewTop || r.top + h > viewBottom) o.top = Math.max(0, box.scrollTop + (r.top - br.top) - 24);
+    if (o.left !== undefined || o.top !== undefined) box.scrollTo(o);
     return;
   }
   if (force || r.top < viewTop || r.top + h > viewBottom){
@@ -1456,7 +1457,7 @@ document.querySelector('.fbtn').addEventListener('click', () => {
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v84 självtest-test\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: lite v85 självtest-test\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1527,7 +1528,7 @@ document.querySelectorAll('#layoutSeg button').forEach(b => b.onclick = async ()
 $('#lane').addEventListener('click', e => { if (e.currentTarget._dragged) return; const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
   if (S.score && lyricsNow() && e.clientY - r.top > r.height - 36){ openLyrEdit(x * r.width, r.width); return; }
   if (x < 0.33) seekBar(-1); else if (x > 0.66) seekBar(1); });
-document.addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if (e.code === 'Space'){ e.preventDefault(); S.playing ? pause() : play(); } });
+document.addEventListener('keydown', e => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return; if (e.code === 'Space'){ e.preventDefault(); S.playing ? pause() : play(); } });
 window.addEventListener('resize', () => { if (S.score && !S.playing) drawLane(S.position); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.playing && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => wake = w).catch(() => {}); });
 
