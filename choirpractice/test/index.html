@@ -147,6 +147,14 @@ input.sw:checked{background:var(--accent)} input.sw:checked::after{left:21px}
 .btmrow .btn{flex:1;margin-top:0}
 .singbar,.livewrap{display:none!important}
 .rec{display:inline-block;width:12px;height:12px;border-radius:50%;background:#e5484d;margin-right:8px;vertical-align:-1px}
+.dv{border:0;border-top:1px solid var(--line);margin:14px 0}
+.h3{font-size:15px;margin:8px 0 4px}
+.coach{margin:4px 0 0;padding-left:20px}.coach li{margin:7px 0;line-height:1.4}
+.how{margin:6px 0}.how summary{cursor:pointer;color:var(--muted);font-size:14px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts .btn{margin:0;min-width:0;width:100%;padding-left:8px;padding-right:8px;white-space:normal;line-height:1.2}.acts .primary{grid-column:1/3}
+.tabs{display:flex;gap:4px;overflow-x:auto;background:var(--surface-2);padding:3px;border-radius:12px}
+.tabs button{flex:none;border:0;background:transparent;padding:8px 12px;border-radius:9px;color:var(--muted);font:inherit;font-size:14px;font-weight:500}
+.tabs button[aria-selected="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.15)}
 .singbtn{margin-top:8px}
 .livewrap{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top,0px));z-index:59;width:calc(100% - 20px);max-width:600px;height:170px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.25);overflow:hidden}
 .livewrap[hidden]{display:none}
@@ -280,7 +288,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v94 · 2026-12-05 14:10</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v95 · 2026-12-05 14:40</p>
   </div>
 </div>
 
@@ -295,14 +303,20 @@ details.mixer[open] summary::after{content:"–"}
     <p class="hint" id="singErr"></p>
   </div>
   <div id="singRes" hidden>
-    <div class="big2"><div><b id="rTone">0%</b><small>Ton</small></div><div><b id="rTime">0%</b><small>Timing</small></div></div>
-    <div class="row">
-      <button class="btn" id="singDet">Detaljer</button>
+    <div class="big2"><div><b id="rTone">0%</b><small id="rToneL">Ton</small></div><div><b id="rTime">0%</b><small id="rTimeL">Timing</small></div></div>
+    <details class="how"><summary>Så läser du siffrorna</summary><p><b>Ton</b> är hur stor del av tiden du sjöng på rätt tonhöjd, inom ungefär en halv halvton. <b>Timing</b> är hur många toner du kom in på i rätt tid, räknat mot ditt eget jämna snitt, så en jämn fördröjning i hörlurarna räknas bort.</p><p class="hint">Sitter: 80 % eller mer. På väg: 60 till 79 %. Öva mer: under 60 %.</p></details>
+    <hr class="dv">
+    <h3 class="h3">Råd till dig</h3>
+    <ul class="coach" id="coach"></ul>
+    <hr class="dv">
+    <div class="acts">
       <button class="btn" id="singDrill">Träna svåra toner</button>
       <button class="btn" id="singLoop">Slinga svåraste takten</button>
       <button class="btn primary" id="singAgain">Börja om</button>
     </div>
-    <div id="detBox" hidden></div>
+    <hr class="dv">
+    <div class="tabs" role="tablist" id="detTabs" aria-label="Detaljer"></div>
+    <div id="detBox"></div>
   </div>
   <div id="singTrain" hidden>
     <div class="drill"><div class="nn" id="drNote">-</div><div class="hint" id="drHint"></div><div class="meter"><i id="drMark"></i></div><div id="drCents" class="hint"></div></div>
@@ -428,7 +442,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v94 · 2026-12-05 14:10</p>
+  <p class="hint">Norsesundskören · stämövning · test v95 · 2026-12-05 14:40</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1491,7 +1505,7 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v94 · 2026-12-05 14:10\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v95 · 2026-12-05 14:40\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -2059,7 +2073,8 @@ function scoreSing(){
         if (good){ onset = (f.b - n.start) * mspb; break; }
       }
     }
-    rows.push({ n, tot, ok, med, onset, legato, bar: measureAt(n.start)+1, beat: n.start - sc.measureStarts[measureAt(n.start)] + 1 });
+    const mean = cs.length ? cs.reduce((a, b) => a + b, 0) / cs.length : 0, sd = cs.length > 2 ? Math.sqrt(cs.reduce((a, b) => a + (b - mean) * (b - mean), 0) / cs.length) : null;
+    rows.push({ n, tot, ok, med, sd, onset, legato, bar: measureAt(n.start)+1, beat: n.start - sc.measureStarts[measureAt(n.start)] + 1 });
   });
   const tot = rows.reduce((s,r)=>s+r.tot,0), ok = rows.reduce((s,r)=>s+r.ok,0);
   const ons = rows.filter(r => r.onset != null).map(r => r.onset).sort((x,y)=>x-y);
@@ -2069,15 +2084,47 @@ function scoreSing(){
   const tOK = tn.filter(r => r.tOK).length;
   return { rows, tone: tot ? Math.round(100*ok/tot) : 0, time: tn.length ? Math.round(100*tOK/tn.length) : 0, off, nNotes: rows.length };
 }
+function coachTips(r){
+  const rows = r.rows.filter(x => x.tot);
+  if (rows.length < 4) return ['För få toner för att ge råd. Sjung ett längre stycke.'];
+  const sum = (a, f) => a.reduce((t, x) => t + f(x), 0), pc = (a) => a.length ? sum(a, x => x.ok) / Math.max(1, sum(a, x => x.tot)) : 0, P = v => Math.round(v * 100) + ' %';
+  const all = pc(rows), tips = [];
+  const byM = rows.slice().sort((a, b) => a.n.midi - b.n.midi), q = Math.max(2, Math.round(rows.length / 4)), lowG = byM.slice(0, q), highG = byM.slice(-q);
+  const avgMed = g => { const m = g.filter(x => x.med != null); return m.length ? sum(m, x => x.med) / m.length : 0; };
+  const hi = pc(highG), lo = pc(lowG);
+  if (all - hi >= 0.15){ const m = avgMed(highG);
+    tips.push({ w: all - hi + 0.1, t: `Du missar oftare i de högsta tonerna i stämman (${P(hi)} rätt mot ${P(all)} i snitt). ` + (m < -20 ? 'Du hamnar för lågt där. Tänk "upp och över" tonen, gäspa lite för att lyfta gommen och sjung ovanifrån i stället för att ta i underifrån.' : m > 20 ? 'Du pressar upp dem för högt. Slappna av i käke och axlar och sjung lättare.' : 'Tonerna svajar där. Andas djupare innan och sjung lite svagare, så blir de stabilare.') }); }
+  if (all - lo >= 0.15){ const m = avgMed(lowG);
+    tips.push({ w: all - lo + 0.05, t: `De lägsta tonerna är svagare (${P(lo)} rätt). ` + (m > 20 ? 'Du hamnar för högt där. Sänk käken och sjung med rund mun.' : 'Stå rakt, ge tonen mer luft och sjung med rund mun, så sitter de lägre tonerna bättre.') }); }
+  const wm = sum(rows.filter(x => x.med != null), x => x.med * x.tot) / Math.max(1, sum(rows.filter(x => x.med != null), x => x.tot));
+  if (wm > 25) tips.push({ w: 0.3, t: `Du ligger för högt rakt igenom (cirka ${Math.round(wm)} cent). Sjung lite mer avslappnat, tänk "ner i tonen" och lyssna efter stämman bredvid dig.` });
+  else if (wm < -25) tips.push({ w: 0.3, t: `Du ligger för lågt rakt igenom (cirka ${Math.round(-wm)} cent). Vanligt när luften tar slut: stå rakt, andas lågt och tänk "upp" på varje ton.` });
+  const leaps = rows.filter((x, i) => i > 0 && Math.abs(x.n.midi - rows[i-1].n.midi) >= 4);
+  if (leaps.length >= 3 && pc(leaps) <= all - 0.12) tips.push({ w: all - pc(leaps) + 0.05, t: `Stora hopp (fyra halvtoner eller mer) går sämre: ${P(pc(leaps))} rätt mot ${P(all)}. Hör nästa ton i huvudet innan du sjunger den och öva hoppen långsamt med slinga.` });
+  const nl = rows.filter(x => !x.legato), found = nl.filter(x => x.terr != null);
+  const notHeard = nl.length ? (nl.length - found.length) / nl.length : 0, late = found.filter(x => x.terr > 150).length, early = found.filter(x => x.terr < -150).length;
+  if (notHeard >= 0.2) tips.push({ w: notHeard + 0.1, t: `${Math.round(notHeard * 100)} % av tonerna hördes inte i början. Sjung ut redan på slaget, tänk "nu börjar tonen" och andas in precis före.` });
+  else if (found.length && late >= 0.25 * found.length) tips.push({ w: late / found.length, t: `Du kommer ofta in efter slaget (${late} av ${found.length} toner). Andas in på slaget före och tänk tonen först, så sitter starten.` });
+  else if (found.length && early >= 0.25 * found.length) tips.push({ w: early / found.length, t: `Du kommer ofta in före slaget (${early} av ${found.length} toner). Vänta in kompet och räkna med i huvudet.` });
+  const longs = rows.filter(x => x.n.dur >= 1.5 && x.sd != null), wob = longs.filter(x => x.sd > 45);
+  if (longs.length >= 2 && wob.length >= 0.4 * longs.length) tips.push({ w: 0.25, t: `Långa toner svajar (${wob.length} av ${longs.length}). Tänk ett långt jämnt andetag, stöd från magen och inte för mycket vibrato.` });
+  const bars = {}; rows.forEach(x => { (bars[x.bar] ||= { bar: x.bar, tot: 0, ok: 0 }); bars[x.bar].tot += x.tot; bars[x.bar].ok += x.ok; });
+  const worst = Object.values(bars).filter(b => b.tot).sort((a, b) => (a.ok / a.tot) - (b.ok / b.tot)).slice(0, 3).filter(b => b.ok / b.tot < 0.6).map(b => b.bar).sort((a, b) => a - b);
+  if (worst.length) tips.push({ w: 0.2, t: `Svårast går takt ${worst.join(', ')}. Tryck "Slinga svåraste takten", sänk tempot och öka när det sitter.` });
+  tips.sort((a, b) => b.w - a.w);
+  const out = tips.slice(0, 3).map(x => x.t);
+  const good = hi >= lo && hi >= all ? 'de högre tonerna' : lo > all ? 'de lägre tonerna' : '';
+  if (all >= 0.75) out.push('Det sitter bra. Höj tempot eller sjung utan guide för att utmana dig.');
+  else if (good) out.push(`Det som sitter bäst: ${good}.`);
+  return out.length ? out : ['Jämnt och bra. Inga tydliga svagheter att peka på.'];
+}
 function showSingResult(){
   openSheet('singSheet');
-  $('#singIntro').hidden = true; $('#singTrain').hidden = true; $('#singRes').hidden = false; $('#detBox').hidden = true;
-  const r = SING.res;
-  if (!r.nNotes || !SING.frames.length){ $('#rTone').textContent = '–'; $('#rTime').textContent = '–'; }
-  else { $('#rTone').textContent = r.tone + '%'; $('#rTime').textContent = r.time + '%'; }
-}
-function singDetails(){
-  const box = $('#detBox'); box.hidden = !box.hidden; if (!box.hidden) singTab(SING.tab || 'kurva');
+  $('#singIntro').hidden = true; $('#singTrain').hidden = true; $('#singRes').hidden = false;
+  const r = SING.res, vd = v => v >= 80 ? 'Sitter' : v >= 60 ? 'På väg' : 'Öva mer';
+  if (!r.nNotes || !SING.frames.length){ $('#rTone').textContent = '–'; $('#rTime').textContent = '–'; $('#rToneL').textContent = 'Ton'; $('#rTimeL').textContent = 'Timing'; $('#coach').innerHTML = '<li>Inget hördes. Kolla att mikrofonen är på och sjung ut.</li>'; }
+  else { $('#rTone').textContent = r.tone + '%'; $('#rTime').textContent = r.time + '%'; $('#rToneL').textContent = 'Ton · ' + vd(r.tone); $('#rTimeL').textContent = 'Timing · ' + vd(r.time); $('#coach').innerHTML = coachTips(r).map(t => '<li>' + t.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</li>').join(''); }
+  singTab(SING.tab || 'kurva');
 }
 function singTab(k){
   SING.tab = k; const r = SING.res, box = $('#detBox');
@@ -2107,9 +2154,9 @@ function singTab(k){
       return `<tr><td>${x.bar}.${(Math.round(x.beat*10)/10)}</td><td>${noteName(x.n.midi)}</td><td class="${cls(cl)}">${x.med == null ? 'tyst' : sg(x.med) + ' c'} (${cl}%)</td><td class="${x.tOK === false ? 'bad' : 'ok'}">${t}</td></tr>`; }).join('');
     body = `<table class="sdet"><tr><th>Takt.slag</th><th>Ton</th><th>Tonhöjd</th><th>Timing</th></tr>${rows}</table>`;
   }
-  const tabs = [['kurva','Kurva'],['ton','Toner'],['takt','Takter'],['tid','Timing'],['not','Alla noter']].map(([id,l]) => `<button class="btn${k===id?' primary':''}" data-dt="${id}">${l}</button>`).join('');
-  box.innerHTML = `<div class="row" style="margin-top:10px">${tabs}</div>${body}`;
-  box.querySelectorAll('[data-dt]').forEach(b => b.onclick = () => singTab(b.dataset.dt));
+  const tabs = [['kurva','Kurva'],['ton','Toner'],['takt','Takter'],['tid','Timing'],['not','Alla noter']].map(([id,l]) => `<button role="tab" data-dt="${id}" aria-selected="${k===id}">${l}</button>`).join('');
+  $('#detTabs').innerHTML = tabs; $('#detTabs').querySelectorAll('[data-dt]').forEach(b => b.onclick = () => singTab(b.dataset.dt));
+  box.hidden = false; box.innerHTML = body;
   if (k === 'kurva') drawCurve();
 }
 function drawCurve(){
@@ -2184,7 +2231,6 @@ $('#singBtn').addEventListener('click', () => { if (SING.armed || SING.running) 
 $('#singGo').onclick = startSing;
 $('#singStop').onclick = () => { if (SING.running) finishSing(); else singCancel(); };
 $('#singAgain').onclick = startSing;
-$('#singDet').onclick = singDetails;
 $('#singDrill').onclick = startDrill;
 $('#drPlay').onclick = drillPlay;
 $('#drNext').onclick = () => { const d = SING.drill; d.i = (d.i + 1) % d.list.length; drillShow(); drillPlay(); };
