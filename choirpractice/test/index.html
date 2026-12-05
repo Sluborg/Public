@@ -276,7 +276,7 @@ details.mixer[open] summary::after{content:"–"}
       </button>
       <button class="btn" data-sheet="textSheet">Text</button>
     </div>
-    <div class="btmrow"><button class="btn singbtn" id="singBtn" data-sheet="singSheet">🎤 Självtest</button>
+    <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
   </div>
 </div>
@@ -413,6 +413,8 @@ details.mixer[open] summary::after{content:"–"}
   <div class="trow"><span>Noterna visas som<small>Rad scrollar i sidled, Sida visar hela sidan.</small></span><div class="seg" role="group" aria-label="Notlayout" id="layoutSeg"><button data-layout="row">Rad</button><button data-layout="page">Sida</button></div></div>
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
   <div class="trow" id="srcRow" hidden><span>Notfil<small>Byter mellan inlästa filer, till exempel en fil per stämma.</small></span><div class="seg" role="group" aria-label="Notfil" id="srcSeg" hidden></div></div>
+  <label class="trow"><span>Självtest: live-linjer<small>Rullande noter och dina toner medan du sjunger. Av: du ser bara procent efteråt.</small></span><input class="sw" type="checkbox" id="liveOn"></label>
+  <div class="trow"><span>Självtest: rullhastighet<small>Snabb visar kortare tid i fönstret, så noterna är bredare.</small></span><div class="seg" role="group" aria-label="Rullhastighet" id="liveSpanSeg"><button data-ls="8">Lugn</button><button data-ls="4">Snabb</button></div></div>
   <div class="trow"><span>Nollställ inställningar<small>Sången eller alla inställningar. Sånger du lagt in finns kvar.</small></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="resetSong">Den här sången</button><button class="btn danger" id="resetAll">Allt</button></div></div>
   <details class="mixer" style="margin-top:10px"><summary class="hint" style="cursor:pointer">Inget ljud på iPhone eller iPad?</summary>
     <p class="hint">Kolla först att ringsignalsknappen på sidan inte står på tyst och att mediavolymen är uppe. Tryck sedan på Testa ljud. Hörs inget, växla spelläget nedan och testa igen.</p>
@@ -1497,6 +1499,11 @@ $('#loop').onchange = e => { S.set.loop = e.target.checked; saveSong(); if (S.se
 $('#countIn').onchange = e => { G.countIn = e.target.checked; saveGlobal(); };
 $('#sustain').checked = G.sustain !== false;
 $('#sustain').onchange = e => { G.sustain = e.target.checked; saveGlobal(); };
+$('#liveOn').checked = G.liveOn !== false;
+$('#liveOn').onchange = e => { G.liveOn = e.target.checked; saveGlobal(); if (!G.liveOn) $('#liveWrap').hidden = true; else if (SING.armed || SING.running) $('#liveWrap').hidden = false; };
+function syncLiveSpan(){ document.querySelectorAll('#liveSpanSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ls === (G.liveSpan || 4) ? 'true' : 'false')); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-ls]'); if (!b) return; G.liveSpan = +b.dataset.ls; saveGlobal(); syncLiveSpan(); });
+syncLiveSpan();
 $('#longNames').checked = !!G.longNames;
 $('#longNames').onchange = e => { G.longNames = e.target.checked; saveGlobal(); renderDuo(); renderTracks(); renderSummary(); drawLane._last = null; drawLane(S.position); };
 $('#lift').checked = !!G.lift;
@@ -1904,18 +1911,33 @@ function micFrame(){
   return { f:r.f, c:r.c, rms:r.rms, m: r.f ? hz2midi(r.f) : null };
 }
 function singTrackId(){ return act().find(Boolean); }
+function goertzel(buf, f, sr){ let c = 2*Math.cos(2*Math.PI*f/sr), s1 = 0, s2 = 0; for (let i=0;i<buf.length;i++){ const s0 = buf[i] + c*s1 - s2; s2 = s1; s1 = s0; } return Math.sqrt(s1*s1 + s2*s2 - c*s1*s2) / buf.length; }
+async function speakerLeak(){
+  ensureAudio(); if (ac.state === 'suspended') await ac.resume();
+  const wait = ms => new Promise(r => setTimeout(r, ms)), grab = () => { SING.an.getFloatTimeDomainData(SING.buf); return goertzel(SING.buf, 1000, ac.sampleRate); };
+  let base = 0; for (let i=0;i<5;i++){ await wait(30); base = Math.max(base, grab()); }
+  const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 1000; g.gain.value = 0;
+  o.connect(g); g.connect(master); const t = ac.currentTime;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5, t + 0.05); g.gain.setValueAtTime(0.5, t + 0.35); g.gain.linearRampToValueAtTime(0, t + 0.4);
+  o.start(t); o.stop(t + 0.45);
+  let hit = 0; for (let i=0;i<10;i++){ await wait(35); hit = Math.max(hit, grab()); }
+  SING.dbg = { base, hit };
+  return hit > Math.max(0.004, base * 6);
+}
 async function startSing(){
   const id = singTrackId(); if (!id){ toast('Välj en stämma först.'); return; }
   $('#singErr').textContent = '';
   if (S.playing) pause();
   const ok = await micOn();
-  if (!ok){ $('#singErr').textContent = 'Mikrofonen kunde inte startas. Tillåt mikrofon för sidan i webbläsaren och försök igen.'; return; }
+  if (!ok){ singBtnState(false); toast('Mikrofonen kunde inte startas. Tillåt mikrofon för sidan och försök igen.'); return; }
+  singBtnState(true);
+  SING.leak = false; try{ SING.leak = await speakerLeak(); }catch(e){}
   SING.track = id; SING.frames = []; SING.running = false; SING.armed = true; SING.res = null;
   SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
   closeSheets();
   S.position = range()[0]; S._pass = 0; showPosition(true);
-  $('#singBar').hidden = false; $('#singTxt').textContent = 'Tryck play'; $('#singStop').textContent = 'Avbryt';
-  $('#liveWrap').hidden = false; SING.lastB = S.position; requestAnimationFrame(liveLoop);
+  $('#singBar').hidden = false; $('#singTxt').textContent = SING.leak ? 'Mikrofonen hör högtalaren. Sätt på hörlurar, tryck play' : 'Tryck play'; $('#singStop').textContent = 'Avbryt';
+  $('#liveWrap').hidden = G.liveOn === false; SING.lastB = S.position; requestAnimationFrame(liveLoop);
 }
 function beginRec(){
   SING.armed = false; SING.running = true; SING.frames = [];
@@ -1941,28 +1963,35 @@ function drawLive(){
   if (cv.width !== Math.round(W*dpr)){ cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
   const tn = SING.tn; if (!tn || !tn.length) return;
-  const now = S.playing ? beatNow() : SING.lastB, b0 = now - 2, span = 8, nowX = W * 2 / span;
+  const now = S.playing ? beatNow() : SING.lastB, span = G.liveSpan || 4, back = span / 4, b0 = now - back, nowX = W * back / span;
   const ms = tn.map(e => e.midi), lo = Math.min(...ms) - 3, hi = Math.max(...ms) + 3;
-  const X = b => (b - b0) / span * W, Y = m => H - 12 - (m - lo) / (hi - lo) * (H - 24);
+  const ps = (H - 24) / (hi - lo), X = b => (b - b0) / span * W, Y = m => H - 12 - (m - lo) * ps;
+  const bh = Math.max(16, 2 * TOL / 100 * ps);
   g.fillStyle = '#8a93a0';
-  for (const e of tn){ if (e.start + e.dur < b0 || e.start > b0 + span) continue; g.globalAlpha = e.start <= now && now < e.start + e.dur ? 0.95 : 0.5; g.fillRect(X(e.start), Y(e.midi) - 6, Math.max(3, e.dur / span * W - 2), 12); }
+  for (const e of tn){ if (e.start + e.dur < b0 || e.start > b0 + span) continue; g.globalAlpha = e.start <= now && now < e.start + e.dur ? 0.9 : 0.45;
+    const x = X(e.start), w = Math.max(4, e.dur / span * W - 3), y = Y(e.midi) - bh / 2, r = Math.min(8, bh / 2);
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, w, bh, r) : g.rect(x, y, w, bh); g.fill(); }
   g.globalAlpha = 1; g.fillStyle = '#e5484d'; g.fillRect(nowX, 0, 2, H);
-  const fr = SING.frames;
+  // smoothed sung pitch: median of 5 frames, drawn as a thick connected line
+  const fr = SING.frames, pts = [];
   for (let i = fr.length - 1; i >= 0; i--){
-    const f = fr[i]; if (f.b < b0) break; if (f.m == null || f.c < 0.6) continue;
-    let n = tn.find(e => f.b >= e.start - 0.2 && f.b < e.start + e.dur);
-    if (!n) continue;
-    const ce = foldCents(f.m, n.midi);
-    g.fillStyle = Math.abs(ce) <= TOL ? '#1fb85a' : '#e5484d';
-    g.beginPath(); g.arc(X(f.b), Y(n.midi + Math.max(-4, Math.min(4, ce/100))), 3, 0, 7); g.fill();
+    const f = fr[i]; if (f.b < b0) break;
+    const n = tn.find(e => f.b >= e.start - 0.2 && f.b < e.start + e.dur); if (!n || f.m == null || f.c < 0.6){ pts.push(null); continue; }
+    const win = []; for (let k = Math.max(0, i - 4); k <= i; k++){ const q = fr[k]; if (q.m != null && q.c > 0.6) win.push(foldCents(q.m, n.midi)); }
+    if (win.length < 3){ pts.push(null); continue; }
+    win.sort((a, b) => a - b); const ce = win[win.length >> 1];
+    pts.push({ x: X(f.b), y: Y(n.midi + Math.max(-4, Math.min(4, ce / 100))), ok: Math.abs(ce) <= TOL });
   }
+  pts.reverse(); g.lineWidth = Math.max(8, bh * 0.55); g.lineCap = 'round';
+  for (let k = 1; k < pts.length; k++){ const a = pts[k-1], b = pts[k]; if (!a || !b || b.x - a.x > 30) continue;
+    g.strokeStyle = b.ok ? '#1fb85a' : '#e5484d'; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke(); }
 }
 function finishSing(){
   if (!SING.running) return;
   SING.armed = false;
   SING.running = false; clearInterval(SING.timer); SING.timer = null;
   if (S.playing) pause();
-  $('#singBar').hidden = true; $('#liveWrap').hidden = true;
+  $('#singBar').hidden = true; $('#liveWrap').hidden = true; singBtnState(false);
   micOff();
   SING.res = scoreSing();
   showSingResult();
@@ -2105,13 +2134,15 @@ async function drillMic(){
     $('#drCents').style.color = Math.abs(ce) <= TOL ? '#1a9d4b' : '#d33';
   }, 40);
 }
-$('#singBtn').addEventListener('click', () => {
-  $('#singIntro').hidden = false; $('#singRes').hidden = true; $('#singTrain').hidden = true; $('#singErr').textContent = '';
-  const id = singTrackId(), t = id && S.score.tracks.find(t => t.id === id);
-  $('#singWho').textContent = t ? 'Stämma som testas: ' + dn(t.name) : 'Välj en stämma först.';
-});
+function singCancel(){
+  SING.armed = false; SING.running = false; clearInterval(SING.timer); SING.timer = null;
+  if (S.playing) pause();
+  micOff(); $('#singBar').hidden = true; $('#liveWrap').hidden = true; singBtnState(false);
+}
+function singBtnState(on){ const b = $('#singBtn'); b.classList.toggle('primary', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+$('#singBtn').addEventListener('click', () => { if (SING.armed || SING.running) singCancel(); else startSing(); });
 $('#singGo').onclick = startSing;
-$('#singStop').onclick = () => { if (SING.running) finishSing(); else { SING.armed = false; micOff(); $('#singBar').hidden = true; $('#liveWrap').hidden = true; } };
+$('#singStop').onclick = () => { if (SING.running) finishSing(); else singCancel(); };
 $('#singAgain').onclick = startSing;
 $('#singDet').onclick = singDetails;
 $('#singDrill').onclick = startDrill;
