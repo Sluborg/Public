@@ -289,7 +289,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v100 · 2026-12-05 16:40</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v101 · 2026-12-05 17:20</p>
   </div>
 </div>
 
@@ -442,7 +442,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v100 · 2026-12-05 16:40</p>
+  <p class="hint">Norsesundskören · stämövning · test v101 · 2026-12-05 17:20</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1137,17 +1137,17 @@ function singPts(X, Y){
   const fr = SING.frames, tn = SING.tn, pts = []; if (!tn) return pts;
   for (let i = fr.length - 1; i >= 0; i--){
     const f = fr[i]; if (X(f.b) < -20) break;
-    const n = tn.find(e => f.b >= e.start && f.b < e.start + e.dur); if (!n || f.m == null || f.c < 0.6 || f.b < n.start + Math.min(0.6 * S.set.bpm / 60, n.dur * 0.5) || f.b > n.start + n.dur - 0.15){ pts.push(null); continue; }
-    const win = []; for (let k = Math.max(0, i - 4); k <= i; k++){ const q = fr[k]; if (q.m != null && q.c > 0.6) win.push(foldCents(q.m, n.midi)); }
-    if (win.length < 3){ pts.push(null); continue; }
+    const n = tn.find(e => f.b >= e.start && f.b < e.start + e.dur); if (!n || f.m == null || f.c < 0.5 || f.b < n.start + 0.12 || f.b > n.start + n.dur - 0.15){ pts.push(null); continue; }
+    const win = []; for (let k = Math.max(0, i - 4); k <= i; k++){ const q = fr[k]; if (q.m != null && q.c > 0.5) win.push(foldCents(q.m, n.midi)); }
+    if (win.length < 2){ pts.push(null); continue; }
     win.sort((a, b) => a - b); const ce = win[win.length >> 1];
-    pts.push({ x: X(f.b), b: f.b, y: Y(n.midi + Math.max(-4, Math.min(4, ce / 100))), ok: Math.abs(ce) <= TOL, near: Math.abs(ce) <= TOL * 2 });
+    pts.push({ x: X(f.b), b: f.b, y: Y(n.midi + Math.max(-4, Math.min(4, ce / 100))), ok: Math.abs(ce) <= TOL, near: Math.abs(ce) <= TOL * 2, sc: f.b >= n.start + Math.min(0.6 * S.set.bpm / 60, n.dur * 0.5) });
   }
   return pts.reverse();
 }
 function singOk(X, W){
   const out = [], pts = singPts(X, x => 0); 
-  for (let k = 0; k < pts.length; k++){ const p = pts[k]; if (!p || !p.near) continue; const nx = pts[k+1] ? pts[k+1].x : p.x + 3; out.push({ b: p.b, x: p.x, ok: p.ok, w: Math.max(2, Math.min(12, nx - p.x) + 0.5) }); }
+  for (let k = 0; k < pts.length; k++){ const p = pts[k]; if (!p || !p.near) continue; const nx = pts[k+1] ? pts[k+1].x : p.x + 3; out.push({ b: p.b, x: p.x, ok: p.ok, w: Math.max(2, Math.min(28, nx - p.x) + 0.5) }); }
   return out;
 }
 function drawLane(beat){
@@ -1206,8 +1206,8 @@ function drawLane(beat){
   // self-test: only the off-pitch parts are drawn as a red line, the hits fill the bars green
   if (selfOn() && SING.running && SING.frames.length){
     g.lineWidth = 7; g.lineCap = 'round'; g.strokeStyle = '#e5484d'; g.fillStyle = '#e5484d'; const rp = singPts(X, Y);
-    for (let k = 0; k < rp.length; k++){ const a = rp[k]; if (!a || a.near) continue; const pr = rp[k-1];
-      if (pr && !pr.near && a.x - pr.x < 40){ g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(a.x, a.y); g.stroke(); } else { g.beginPath(); g.arc(a.x, a.y, 3.5, 0, 7); g.fill(); } }
+    for (let k = 0; k < rp.length; k++){ const a = rp[k]; if (!a || a.near || !a.sc) continue; const pr = rp[k-1];
+      if (pr && !pr.near && pr.sc && a.x - pr.x < 40){ g.beginPath(); g.moveTo(pr.x, pr.y); g.lineTo(a.x, a.y); g.stroke(); } else { g.beginPath(); g.arc(a.x, a.y, 3.5, 0, 7); g.fill(); } }
   }
   // lyrics (one verse) under the bars, each syllable on the start of the singer's note, left-aligned.
   // A syllable held over several notes is written out: "Ooh…", "…ooh…", "…ooh".
@@ -1506,7 +1506,7 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v100 · 2026-12-05 16:40\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v101 · 2026-12-05 17:20\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
