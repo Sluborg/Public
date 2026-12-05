@@ -288,7 +288,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v98 · 2026-12-05 15:40</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v99 · 2026-12-05 16:15</p>
   </div>
 </div>
 
@@ -442,7 +442,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v98 · 2026-12-05 15:40</p>
+  <p class="hint">Norsesundskören · stämövning · test v99 · 2026-12-05 16:15</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1506,7 +1506,7 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v98 · 2026-12-05 15:40\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v99 · 2026-12-05 16:15\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1940,6 +1940,18 @@ async function micOn(){
   try{
     SING.stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
   }catch(e){ return false; }
+  // Bluetooth headsets drop to call quality (and call volume) while their mic is open. Prefer the phone's own mic.
+  try{
+    const BT = /bluetooth|buds|airpods|hands-?free|sco/i, tr = SING.stream.getAudioTracks()[0];
+    SING.micLabel = tr ? tr.label : '';
+    if (tr && BT.test(tr.label)){
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label && !BT.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      if (devs.length){
+        const alt = await navigator.mediaDevices.getUserMedia({ audio:{ deviceId:{ exact: devs[0].deviceId }, echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+        SING.stream.getTracks().forEach(t => t.stop()); SING.stream = alt; SING.micLabel = devs[0].label;
+      }
+    }
+  }catch(e){}
   SING.src = ac.createMediaStreamSource(SING.stream);
   SING.an = ac.createAnalyser(); SING.an.fftSize = 2048; SING.src.connect(SING.an);
   SING.buf = new Float32Array(SING.an.fftSize);
