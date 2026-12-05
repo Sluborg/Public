@@ -27,6 +27,7 @@
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.4;overflow:hidden}
 button,select,input,textarea{font:inherit;color:inherit}
+.sel{max-width:48%;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [hidden]{display:none!important}
@@ -288,7 +289,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v99 · 2026-12-05 16:15</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v100 · 2026-12-05 16:40</p>
   </div>
 </div>
 
@@ -430,8 +431,7 @@ details.mixer[open] summary::after{content:"–"}
   <div class="trow"><span>Noterna visas som<small>Rad scrollar i sidled, Sida visar hela sidan.</small></span><div class="seg" role="group" aria-label="Notlayout" id="layoutSeg"><button data-layout="row">Rad</button><button data-layout="page">Sida</button></div></div>
   <div class="trow"><span>Notrader<small>Mina visar bara de som övar, Alla visar alla stämmor.</small></span><div class="seg" role="group" aria-label="Stämmor i noterna" id="staffSeg"><button data-staff="mine">Mina</button><button data-staff="all">Alla</button></div></div>
   <div class="trow" id="srcRow" hidden><span>Notfil<small>Byter mellan inlästa filer, till exempel en fil per stämma.</small></span><div class="seg" role="group" aria-label="Notfil" id="srcSeg" hidden></div></div>
-  <label class="trow"><span>Självtest: live-linjer<small>Rullande noter och dina toner medan du sjunger. Av: du ser bara procent efteråt.</small></span><input class="sw" type="checkbox" id="liveOn"></label>
-  <div class="trow"><span>Självtest: rullhastighet<small>Snabb visar kortare tid i fönstret, så noterna är bredare.</small></span><div class="seg" role="group" aria-label="Rullhastighet" id="liveSpanSeg"><button data-ls="8">Lugn</button><button data-ls="4">Snabb</button></div></div>
+  <div class="trow"><span>Självtest: mikrofon<small>Auto väljer telefonens egen mik, så Bluetooth-hörlurar stannar i musikläge och volymen fungerar.</small></span><select id="micSel" class="sel" aria-label="Mikrofon"><option value="">Auto</option></select></div>
   <div class="trow"><span>Nollställ inställningar<small>Sången eller alla inställningar. Sånger du lagt in finns kvar.</small></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="resetSong">Den här sången</button><button class="btn danger" id="resetAll">Allt</button></div></div>
   <details class="mixer" style="margin-top:10px"><summary class="hint" style="cursor:pointer">Inget ljud på iPhone eller iPad?</summary>
     <p class="hint">Kolla först att ringsignalsknappen på sidan inte står på tyst och att mediavolymen är uppe. Tryck sedan på Testa ljud. Hörs inget, växla spelläget nedan och testa igen.</p>
@@ -442,7 +442,7 @@ details.mixer[open] summary::after{content:"–"}
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v99 · 2026-12-05 16:15</p>
+  <p class="hint">Norsesundskören · stämövning · test v100 · 2026-12-05 16:40</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -1506,7 +1506,7 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v99 · 2026-12-05 16:15\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v100 · 2026-12-05 16:40\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
@@ -1545,8 +1545,6 @@ $('#loop').onchange = e => { S.set.loop = e.target.checked; saveSong(); if (S.se
 $('#countIn').onchange = e => { G.countIn = e.target.checked; saveGlobal(); };
 $('#sustain').checked = G.sustain !== false;
 $('#sustain').onchange = e => { G.sustain = e.target.checked; saveGlobal(); };
-$('#liveOn').checked = G.liveOn !== false;
-$('#liveOn').onchange = e => { G.liveOn = e.target.checked; saveGlobal(); if (!G.liveOn) $('#liveWrap').hidden = true; else if (SING.armed || SING.running) $('#liveWrap').hidden = false; };
 function syncLiveSpan(){ document.querySelectorAll('#liveSpanSeg button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.ls === (G.liveSpan || 4) ? 'true' : 'false')); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-ls]'); if (!b) return; G.liveSpan = +b.dataset.ls; saveGlobal(); syncLiveSpan(); });
 syncLiveSpan();
@@ -1934,21 +1932,28 @@ function yin(buf, sr){
 const TOL = 100, TTOL = 280;
 const hz2midi = f => 69 + 12*Math.log2(f/440);
 const foldCents = (mf, m) => (((mf - m + 6) % 12 + 12) % 12 - 6) * 100;
+const MIC_RAW = { echoCancellation:false, noiseSuppression:false, autoGainControl:false };
+const MIC_BT = /bluetooth|buds|airpods|hands-?free|sco|wh-|wf-|xm\d|wm\d/i, MIC_BUILTIN = /speakerphone|built-?in|internal|phone|telefon|front|back|bottom|top|mic\s*\d?$/i;
 async function micOn(){
   if (SING.stream) return true;
   ensureAudio();
   try{
-    SING.stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
-  }catch(e){ return false; }
-  // Bluetooth headsets drop to call quality (and call volume) while their mic is open. Prefer the phone's own mic.
+    SING.stream = await navigator.mediaDevices.getUserMedia({ audio: G.micId ? Object.assign({ deviceId:{ exact: G.micId } }, MIC_RAW) : MIC_RAW });
+  }catch(e){
+    if (!G.micId) return false;
+    try{ SING.stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_RAW }); }catch(e2){ return false; }
+  }
+  // Auto: a Bluetooth headset drops to call quality (and call volume) while its mic is open. Prefer the phone's own mic.
   try{
-    const BT = /bluetooth|buds|airpods|hands-?free|sco/i, tr = SING.stream.getAudioTracks()[0];
-    SING.micLabel = tr ? tr.label : '';
-    if (tr && BT.test(tr.label)){
-      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label && !BT.test(d.label) && d.deviceId !== 'default' && d.deviceId !== 'communications');
-      if (devs.length){
-        const alt = await navigator.mediaDevices.getUserMedia({ audio:{ deviceId:{ exact: devs[0].deviceId }, echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
-        SING.stream.getTracks().forEach(t => t.stop()); SING.stream = alt; SING.micLabel = devs[0].label;
+    const tr = SING.stream.getAudioTracks()[0]; SING.micLabel = tr ? tr.label : '';
+    if (!G.micId && tr){
+      const cur = tr.getSettings ? tr.getSettings().deviceId : '';
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.label && d.deviceId !== 'default' && d.deviceId !== 'communications');
+      const looksBt = MIC_BT.test(tr.label) || (devs.length > 1 && !MIC_BUILTIN.test(tr.label));
+      const alt = devs.find(d => d.deviceId !== cur && !MIC_BT.test(d.label) && MIC_BUILTIN.test(d.label)) || devs.find(d => d.deviceId !== cur && !MIC_BT.test(d.label));
+      if (looksBt && alt){
+        const st = await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ deviceId:{ exact: alt.deviceId } }, MIC_RAW) });
+        SING.stream.getTracks().forEach(t => t.stop()); SING.stream = st; SING.micLabel = alt.label;
       }
     }
   }catch(e){}
@@ -1957,6 +1962,16 @@ async function micOn(){
   SING.buf = new Float32Array(SING.an.fftSize);
   return true;
 }
+async function fillMicSel(){
+  const sel = $('#micSel'); if (!sel || !navigator.mediaDevices) return;
+  try{
+    let devs = await navigator.mediaDevices.enumerateDevices(); devs = devs.filter(d => d.kind === 'audioinput');
+    if (devs.length && !devs[0].label){ const t = await navigator.mediaDevices.getUserMedia({ audio:true }); t.getTracks().forEach(x => x.stop()); devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); }
+    sel.innerHTML = '<option value="">Auto</option>' + devs.filter(d => d.deviceId !== 'default' && d.deviceId !== 'communications').map(d => '<option value="' + d.deviceId.replace(/"/g, '') + '">' + (d.label || 'Mikrofon').replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>').join('');
+    sel.value = G.micId || ''; if (sel.value !== (G.micId || '')) sel.value = '';
+  }catch(e){}
+}
+document.addEventListener('DOMContentLoaded', () => { const sel = $('#micSel'); if (sel){ sel.addEventListener('focus', fillMicSel); sel.addEventListener('mousedown', fillMicSel); sel.onchange = () => { G.micId = sel.value || ''; saveGlobal(); micOff(); }; } });
 function micOff(){
   clearInterval(SING.timer); SING.timer = null;
   try{ SING.src && SING.src.disconnect(); }catch(e){}
@@ -1988,7 +2003,7 @@ async function startSing(quiet){
   if (S.playing) pause();
   const ok = await micOn();
   if (!ok){ singBtnState(false); toast('Mikrofonen kunde inte startas. Tillåt mikrofon för sidan och försök igen.'); return; }
-  singBtnState(true);
+  singBtnState(true); if (SING.micLabel) toast('Mik: ' + SING.micLabel);
   SING.leak = false; try{ SING.leak = await speakerLeak(); }catch(e){}
   SING.track = id; SING.frames = []; SING.running = false; SING.armed = true; SING.res = null;
   SING.tn = S.score.events.filter(e => e.track === id).sort((x, y) => x.start - y.start);
