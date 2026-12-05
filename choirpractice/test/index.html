@@ -289,7 +289,7 @@ details.mixer[open] summary::after{content:"–"}
     </div>
     <div class="btmrow"><button class="btn singbtn" id="singBtn" aria-pressed="false">🎤 Självtest</button>
     <button class="btn" type="button" data-sheet="fbSheet">Feedback</button></div>
-    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v102 · 2026-12-05 17:55</p>
+    <p class="hint" id="verTag" style="text-align:center;margin:6px 0 0">test v103 · 2026-12-05 20:10</p>
   </div>
 </div>
 
@@ -437,12 +437,13 @@ details.mixer[open] summary::after{content:"–"}
     <p class="hint">Kolla först att ringsignalsknappen på sidan inte står på tyst och att mediavolymen är uppe. Tryck sedan på Testa ljud. Hörs inget, växla spelläget nedan och testa igen.</p>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-top:10px"><button class="btn" id="sndTest">Testa ljud</button>
     <label class="hint" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="mediaOut"> Spela via mediaspelare</label></div>
+  <div class="trow"><span>Synk bild mot ljud<small>Hörs ljudet efter bilden: välj en högre fördröjning, så flyttas bilden efter ljudet.</small></span><select id="syncSel" class="sel" aria-label="Synk bild mot ljud"><option value="">Auto</option><option>0</option><option>100</option><option>200</option><option>300</option><option>400</option><option>500</option><option>700</option></select></div>
     <p class="hint">På: följer telefonens och bilens vanliga volym och visas som mediaspelare.</p>
     <p class="hint" id="sndInfo"></p>
   </details>
   <button class="btn" id="toStart" hidden>Till början</button>
   <p class="hint" id="sheetTitle" hidden></p>
-  <p class="hint">Norsesundskören · stämövning · test v102 · 2026-12-05 17:55</p>
+  <p class="hint">Norsesundskören · stämövning · test v103 · 2026-12-05 20:10</p>
 </section>
 
 <input id="file" type="file" multiple class="sr" tabindex="-1" aria-hidden="true">
@@ -970,10 +971,11 @@ function showCount(){
     el.hidden = false;
   } else el.hidden = true;
 }
+function syncSec(){ return G.syncMs != null && G.syncMs !== '' ? G.syncMs / 1000 : ((ac && (ac.outputLatency || ac.baseLatency)) || 0); }
 function frame(){
   showCount();
   if (!S.playing) return;
-  S.position = beatNow();
+  S.position = Math.max(range()[0], beatNow() - syncSec() / spb());
   showPosition();
   requestAnimationFrame(frame);
 }
@@ -1508,13 +1510,15 @@ document.querySelector('[data-sheet="fbSheet"]').addEventListener('click', () =>
   setTimeout(() => { ($('#fbName').value ? $('#fbText') : $('#fbName')).focus(); }, 350); });
 $('#fbSend').onclick = () => { const n = $('#fbName').value.trim(), t = $('#fbText').value.trim(); if (!t){ toast('Skriv din feedback först.'); return; }
   try{ localStorage.setItem('stamovning:fbname', n); }catch(e){}
-  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v102 · 2026-12-05 17:55\n\n${t}`;
+  const body = `Från: ${n || '(inget namn)'}\nSång: ${S.song ? S.song.title : ''}\nVersion: test v103 · 2026-12-05 20:10\n\n${t}`;
   location.href = 'mailto:lunneborg83@gmail.com?subject=' + encodeURIComponent('Stämövning feedback' + (n ? ' från ' + n : '')) + '&body=' + encodeURIComponent(body);
   $('#fbText').value = ''; closeSheets(); toast('Tack för din feedback!'); };
 $('#selVol').value = G.selVol ?? 1; $('#selVol').oninput = e => { G.selVol = +e.target.value; saveGlobal(); };
 $('#hearVol').value = G.hearVol ?? 0.25; $('#hearVol').oninput = e => { G.hearVol = +e.target.value; saveGlobal(); };
 $('#masterVol').oninput = e => { G.vol = +e.target.value; saveGlobal(); if (master) master.gain.setTargetAtTime(masterGain(), ac.currentTime, 0.03); };
 $('#mediaOut').checked = mediaOn();
+$('#syncSel').value = G.syncMs != null ? String(G.syncMs) : '';
+$('#syncSel').onchange = e => { G.syncMs = e.target.value === '' ? null : +e.target.value; saveGlobal(); };
 $('#mediaOut').onchange = e => { G.mediaOut = e.target.checked; saveGlobal(); if (ac){ routeOut(); } };
 $('#sndTest').onclick = () => {
   const info = $('#sndInfo');
